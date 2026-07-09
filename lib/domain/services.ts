@@ -17,6 +17,16 @@ export const SERVICES = [
 
 export type ServiceId = (typeof SERVICES)[number]["id"];
 
+/** Skill a mechanic needs to be "qualified" for a service; null = any mechanic. */
+export const SERVICE_REQUIRED_SKILL: Record<ServiceId, string | null> = {
+  oelwechsel: "Motor",
+  inspektion: null,
+  reifenwechsel: "Reifen",
+  "bremsen-check": "Bremsen",
+  "hu-au-vorbereitung": "HU/AU",
+  klimaservice: "Klimaservice",
+};
+
 export function serviceLabelFor(serviceType: string): string {
   return SERVICES.find((s) => s.id === serviceType)?.label ?? serviceType;
 }

@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { JobCard } from "@/components/kalender/job-card";
 import { DroppableSlot } from "@/components/kalender/droppable-slot";
 import { JobDrawer } from "@/components/kalender/job-drawer";
-import { WeekNav } from "@/components/kalender/week-nav";
+import { WeekNav } from "@/components/shared/week-nav";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -138,7 +138,7 @@ export function CalendarView({
   return (
     <div className="p-4 sm:p-6">
       <div className="mb-4 flex items-center justify-between">
-        <WeekNav mondayISO={mondayISO} />
+        <WeekNav mondayISO={mondayISO} basePath="/kalender" />
       </div>
 
       <DndContext sensors={sensors} onDragEnd={handleDragEnd}>

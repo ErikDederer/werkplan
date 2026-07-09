@@ -1,0 +1,42 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import {
+  acceptBookingRequest,
+  declineBookingRequest,
+} from "@/lib/repositories/booking-requests";
+import type { Job } from "@/lib/repositories/types";
+import type { ActionResult } from "@/lib/actions/jobs";
+
+function revalidateAfterInboxChange() {
+  revalidatePath("/anfragen");
+  revalidatePath("/kalender");
+  revalidatePath("/auftraege");
+  revalidatePath("/auslastung");
+}
+
+export async function acceptBookingRequestAction(
+  requestId: string
+): Promise<ActionResult<Job>> {
+  try {
+    const job = await acceptBookingRequest(requestId);
+    revalidateAfterInboxChange();
+    return { ok: true, data: job };
+  } catch (err) {
+    console.error("[acceptBookingRequestAction]", err);
+    return { ok: false, message: "Anfrage konnte nicht angenommen werden." };
+  }
+}
+
+export async function declineBookingRequestAction(
+  requestId: string
+): Promise<ActionResult<undefined>> {
+  try {
+    await declineBookingRequest(requestId);
+    revalidateAfterInboxChange();
+    return { ok: true, data: undefined };
+  } catch (err) {
+    console.error("[declineBookingRequestAction]", err);
+    return { ok: false, message: "Anfrage konnte nicht abgelehnt werden." };
+  }
+}

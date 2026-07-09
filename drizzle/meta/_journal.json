@@ -8,6 +8,13 @@
       "when": 1783588792321,
       "tag": "0000_boring_baron_zemo",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1783589000000,
+      "tag": "0001_enable_rls_internal_tables",
+      "breakpoints": true
     }
   ]
 }

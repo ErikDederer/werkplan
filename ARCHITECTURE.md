@@ -17,6 +17,18 @@ bookings, etc.), reset nightly rather than per-request.
   `npm run db:generate` and applied with `npm run db:migrate`. The
   initial migration is hand-edited after generation to add indexes, RLS,
   and the Realtime publication — see the file's comments.
+  `0001_enable_rls_internal_tables.sql` enables bare RLS (no policies) on
+  `mechanics`/`jobs`/`job_parts` so the public anon key — embedded in the
+  browser for the Realtime inbox subscription — can't read or write them
+  via the REST API; the app never needs that access since it only talks
+  to these tables through Drizzle's direct Postgres connection, which
+  bypasses RLS. Both migrations were applied to the current deployment via
+  the Supabase MCP tool rather than `drizzle-kit migrate`, so
+  drizzle-kit's own migration-tracking table was never populated for
+  this project. Running `npm run db:migrate` against that same project
+  later would try to re-run `0000`'s non-idempotent `CREATE TABLE`
+  statements and fail — apply any future migrations via MCP/SQL editor
+  too, or reconcile drizzle-kit's tracking table first.
 - **Repositories**: [lib/repositories/](lib/repositories/) is the only
   thing UI code may import for data access. Route handlers, server
   actions and server components call these functions; nothing outside

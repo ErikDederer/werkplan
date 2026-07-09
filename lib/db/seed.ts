@@ -1,8 +1,11 @@
-import "dotenv/config";
+import { config } from "dotenv";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 import { seedDatabase } from "./seed-data";
+
+config({ path: ".env.local" });
+config(); // fall back to .env if present
 
 const connectionString = process.env.SUPABASE_DB_URL;
 if (!connectionString) {

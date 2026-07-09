@@ -1,5 +1,8 @@
 import { defineConfig } from "drizzle-kit";
-import "dotenv/config";
+import { config } from "dotenv";
+
+config({ path: ".env.local" });
+config(); // fall back to .env if present
 
 // `generate` only diffs schema.ts against ./drizzle and needs no live
 // connection; `migrate` does. Falls back to a placeholder so `generate`

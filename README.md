@@ -1,36 +1,68 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# WerkPlan
 
-## Getting Started
+Werkstattverwaltung für Kfz-Betriebe — Kalender, Auslastung, Aufträge und
+eine live Anfragen-Inbox für die öffentliche Buchungsseite. Demo-Projekt,
+siehe [ARCHITECTURE.md](ARCHITECTURE.md) für die Datenschicht und den
+gemeinsamen Vertrag mit der Buchungsseite.
 
-First, run the development server:
+## Setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. **Supabase-Projekt** anlegen (oder das gemeinsame Projekt mit der
+   Buchungsseite `autowerkstatt-online-buchung` verwenden, falls es
+   bereits existiert).
+2. `.env.example` nach `.env.local` kopieren und ausfüllen:
+   - `SUPABASE_DB_URL` — Connection String (Transaction Pooler, Port 6543)
+   - `SUPABASE_DB_URL_MIGRATE` — Connection String (Direct, Port 5432),
+     für Migrationen/Seed
+   - `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` — für
+     die Realtime-Inbox im Browser
+   - `DEMO_RESET_SECRET` — beliebiger Zufallsstring, schützt
+     `/api/demo/reset`
+3. Migration ausführen:
+   ```bash
+   npm run db:migrate
+   ```
+4. Demo-Daten einspielen:
+   ```bash
+   npm run db:seed
+   ```
+5. Entwicklungsserver starten:
+   ```bash
+   npm run dev
+   ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Scripts
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `npm run db:generate` — neue Migration aus `lib/db/schema.ts` erzeugen
+- `npm run db:migrate` — Migrationen gegen `SUPABASE_DB_URL_MIGRATE`
+  ausführen
+- `npm run db:seed` — alle Tabellen leeren und Demo-Daten (4 Mechaniker,
+  ~35 Aufträge über die aktuelle Woche ±1 Woche, Ersatzteile, 3
+  Online-Anfragen) neu einspielen, mit Daten relativ zu "heute"
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Struktur
 
-## Learn More
+- `/kalender` — Wochenkalender, Drag & Drop zum Umplanen
+- `/auslastung` — Mechaniker-Auslastung, nicht zugewiesene Aufträge
+- `/auftraege` — Tabelle aller Aufträge mit Suche/Filtern
+- Auftrags-Detail als Drawer (Status, Ersatzteile, Zuweisung, Notizen)
+- "Neue Anfragen"-Inbox — live über Supabase Realtime, siehe
+  [ARCHITECTURE.md](ARCHITECTURE.md#realtime-inbox)
 
-To learn more about Next.js, take a look at the following resources:
+## Verbindung zur Buchungsseite
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`booking_requests` wird von der öffentlichen Buchungsseite
+(`autowerkstatt-online-buchung`, `/termin`) befüllt und von WerkPlan
+gelesen/verwaltet. Details und der Schema-Vertrag stehen in
+[ARCHITECTURE.md](ARCHITECTURE.md#shared-contract-booking_requests).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Demo-Reset
 
-## Deploy on Vercel
+Die Demo ist öffentlich und wird von Besuchern verändert. Sie wird
+täglich um 04:00 Uhr per Vercel Cron zurückgesetzt (`vercel.json` →
+`POST /api/demo/reset`), zusätzlich gibt es einen "Demo zurücksetzen"-
+Button im Footer. Siehe [ARCHITECTURE.md](ARCHITECTURE.md#demo-reset).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Kein Login: Die Demo ist bewusst offen. Eine Produktivversion würde
+Supabase Auth + Row Level Security pro Werkstatt ergänzen, siehe
+[ARCHITECTURE.md](ARCHITECTURE.md#no-auth).

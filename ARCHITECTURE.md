@@ -69,6 +69,13 @@ everything else. This requires:
    production version would scope it to authenticated workshop staff
    and likely broadcast via a server-side channel instead of a public
    SELECT policy.
+3. `NEXT_PUBLIC_SUPABASE_ANON_KEY` must be the **legacy JWT anon key**,
+   not the newer `sb_publishable_...` key. Verified against a live
+   project: with the publishable key, `channel.subscribe()` reports
+   `SUBSCRIBED` and nothing errors, but no `postgres_changes` events
+   ever arrive — a silent failure, not a crash. Swapping in the legacy
+   anon key (same Supabase project, Project Settings -> API) fixed it
+   immediately. See `.env.example`'s comment on this variable.
 
 ## No auth
 

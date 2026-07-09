@@ -141,7 +141,7 @@ export function CalendarView({
         <WeekNav mondayISO={mondayISO} basePath="/kalender" />
       </div>
 
-      <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+      <DndContext id="kalender-dnd" sensors={sensors} onDragEnd={handleDragEnd}>
         {/* Desktop: 5-column week grid */}
         <div className="hidden overflow-x-auto rounded-lg border lg:block">
           <div className="flex min-w-[900px]">

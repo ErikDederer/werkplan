@@ -2,16 +2,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 import { SERVICES } from "@/lib/domain/services";
 import { SLOTS } from "@/lib/domain/slots";
-
-function toISODate(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-function addDays(d: Date, days: number): Date {
-  const copy = new Date(d);
-  copy.setDate(copy.getDate() + days);
-  return copy;
-}
+import { addDaysISO, parseDateISO, todayISO } from "@/lib/domain/calendar";
 
 function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -112,12 +103,12 @@ function randomPlate(): string {
 
 function randomStatusFor(
   dateISO: string,
-  todayISO: string
+  todayDateISO: string
 ): (typeof schema.jobStatusEnum.enumValues)[number] {
-  if (dateISO < todayISO) {
+  if (dateISO < todayDateISO) {
     return pick(["fertig", "abgeholt", "abgeholt"] as const);
   }
-  if (dateISO === todayISO) {
+  if (dateISO === todayDateISO) {
     return pick([
       "angenommen",
       "in_arbeit",
@@ -148,19 +139,16 @@ export async function seedDatabase(
     .values(MECHANICS.map((m) => ({ ...m, skills: [...m.skills] })))
     .returning();
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayISO = toISODate(today);
+  const today = todayISO();
 
   const jobRows: (typeof schema.jobs.$inferInsert)[] = [];
 
   for (let offset = -7; offset <= 7; offset++) {
-    const date = addDays(today, offset);
-    const weekday = date.getDay();
+    const dateISO = addDaysISO(today, offset);
+    const weekday = parseDateISO(dateISO).getDay();
     if (weekday === 0 || weekday === 6) continue; // Mon–Fri only
 
-    const dateISO = toISODate(date);
-    const jobsToday = randomInt(1, 3);
+    const jobsToday = randomInt(2, 4);
     const usedSlots = new Set<string>();
 
     for (let i = 0; i < jobsToday; i++) {
@@ -188,7 +176,7 @@ export async function seedDatabase(
         date: dateISO,
         slot,
         durationMinutes: service.durationMinutes,
-        status: randomStatusFor(dateISO, todayISO),
+        status: randomStatusFor(dateISO, today),
         mechanicId: mechanic?.id ?? null,
         notes:
           Math.random() < 0.25
@@ -218,9 +206,7 @@ export async function seedDatabase(
         name: pick(PART_CATALOG),
         status,
         etaDate:
-          status !== "geliefert"
-            ? toISODate(addDays(today, randomInt(1, 6)))
-            : null,
+          status !== "geliefert" ? addDaysISO(today, randomInt(1, 6)) : null,
       });
     }
   }
@@ -233,7 +219,12 @@ export async function seedDatabase(
   for (let i = 0; i < 3; i++) {
     const service = pick(SERVICES);
     const vehicle = pick(VEHICLES);
-    const requestDate = addDays(today, randomInt(1, 5));
+    // Weekdays only — matches the booking site's getBookableDays(), which
+    // never offers a Sat/Sun slot in the first place.
+    let requestDate = addDaysISO(today, randomInt(1, 5));
+    while ([0, 6].includes(parseDateISO(requestDate).getDay())) {
+      requestDate = addDaysISO(requestDate, 1);
+    }
     bookingRows.push({
       customerName: pick(CUSTOMERS),
       phone: `01${randomInt(50, 79)} ${randomInt(1000000, 9999999)}`,
@@ -243,7 +234,7 @@ export async function seedDatabase(
       licensePlate: randomPlate(),
       mileageKm: randomInt(15000, 180000),
       serviceType: service.id,
-      requestedDate: toISODate(requestDate),
+      requestedDate: requestDate,
       requestedSlot: requestSlots[i],
       durationMinutes: service.durationMinutes,
       note: Math.random() < 0.5 ? "Bitte um kurze Rückmeldung, danke!" : null,

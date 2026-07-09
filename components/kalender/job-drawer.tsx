@@ -189,7 +189,14 @@ export function JobDrawer({
               }
             >
               <SelectTrigger className="w-full">
-                <SelectValue />
+                <SelectValue>
+                  {(value: string) => {
+                    const match = mechanicsWithLoad.find(
+                      ({ mechanic: m }) => m.id === value
+                    );
+                    return match ? match.mechanic.name : "Nicht zugewiesen";
+                  }}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="unassigned">Nicht zugewiesen</SelectItem>

@@ -30,11 +30,8 @@ import { newJobSchema, type NewJobValues } from "@/lib/validations/job";
 import { createJobAction } from "@/lib/actions/jobs";
 import { SERVICES } from "@/lib/domain/services";
 import { SLOTS } from "@/lib/domain/slots";
+import { todayISO } from "@/lib/domain/calendar";
 import type { Mechanic } from "@/lib/repositories/types";
-
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
   const [open, setOpen] = useState(false);
@@ -157,7 +154,12 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
               render={({ field }) => (
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Leistung wählen" />
+                    <SelectValue placeholder="Leistung wählen">
+                      {(value: string) => {
+                        const s = SERVICES.find((s) => s.id === value);
+                        return s ? `${s.label} · ${s.durationMinutes} Min.` : value;
+                      }}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {SERVICES.map((s) => (
@@ -184,7 +186,9 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Uhrzeit" />
+                      <SelectValue placeholder="Uhrzeit">
+                        {(value: string) => `${value} Uhr`}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {SLOTS.map((s) => (
@@ -212,7 +216,12 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
                   }
                 >
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Nicht zugewiesen" />
+                    <SelectValue placeholder="Nicht zugewiesen">
+                      {(value: string) =>
+                        mechanics.find((m) => m.id === value)?.name ??
+                        "Nicht zugewiesen"
+                      }
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="unassigned">

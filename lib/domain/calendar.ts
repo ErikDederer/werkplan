@@ -1,5 +1,12 @@
+// Local-calendar-day serialization. `d.toISOString()` converts to UTC first,
+// which silently shifts the date by a day in any UTC+ timezone (all of
+// Europe included) for a Date built from local-time components — exactly
+// what every caller in this file does. Use local getters instead.
 function toISODate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 /** Parses a "YYYY-MM-DD" string as a local-timezone Date at midnight. */

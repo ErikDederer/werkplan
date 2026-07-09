@@ -1,10 +1,7 @@
 import { getTodayKpis } from "@/lib/repositories/jobs";
 import { listMechanics } from "@/lib/repositories/mechanics";
 import { NewJobDialog } from "@/components/jobs/new-job-dialog";
-
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+import { todayISO } from "@/lib/domain/calendar";
 
 function StatTile({
   label,

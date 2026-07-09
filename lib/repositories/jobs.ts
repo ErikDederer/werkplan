@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { jobParts, jobs } from "@/lib/db/schema";
+import { addDaysISO } from "@/lib/domain/calendar";
 import type {
   Job,
   JobPart,
@@ -196,7 +197,7 @@ export async function getTodayKpis(today: string): Promise<{
   missingParts: number;
   freeCapacityHours: number;
 }> {
-  const todaysJobs = await listJobsInRange(today, dayAfter(today));
+  const todaysJobs = await listJobsInRange(today, addDaysISO(today, 1));
   const jobsToday = todaysJobs.length;
   const missingParts = todaysJobs.filter((j) =>
     j.parts.some((p) => p.status !== "geliefert")
@@ -219,12 +220,6 @@ export async function getTodayKpis(today: string): Promise<{
   const freeCapacityHours = Math.max(0, totalCapacity - totalBooked);
 
   return { jobsToday, missingParts, freeCapacityHours };
-}
-
-function dayAfter(dateISO: string): string {
-  const d = new Date(`${dateISO}T00:00:00`);
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
 }
 
 export async function updatePartStatus(

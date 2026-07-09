@@ -83,7 +83,13 @@ export function AuftraegeView({
           onValueChange={(v) => setStatusFilter(v as JobStatus | "all")}
         >
           <SelectTrigger className="w-44">
-            <SelectValue placeholder="Status" />
+            <SelectValue placeholder="Status">
+              {(value: string) =>
+                value === "all"
+                  ? "Alle Status"
+                  : JOB_STATUS_LABELS[value as JobStatus]
+              }
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Alle Status</SelectItem>
@@ -99,7 +105,13 @@ export function AuftraegeView({
           onValueChange={(v) => setMechanicFilter(v ?? "all")}
         >
           <SelectTrigger className="w-48">
-            <SelectValue placeholder="Mechaniker" />
+            <SelectValue placeholder="Mechaniker">
+              {(value: string) => {
+                if (value === "all") return "Alle Mechaniker";
+                if (value === "unassigned") return "Nicht zugewiesen";
+                return mechanics.find((m) => m.id === value)?.name ?? value;
+              }}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Alle Mechaniker</SelectItem>

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Phone, Plus, TriangleAlert, X } from "lucide-react";
+import { Check, Phone, Plus, Search, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Sheet,
@@ -127,6 +127,21 @@ export function JobDrawer({
               <Phone className="size-3.5" />
               {job.customerPhone}
             </a>
+          </section>
+
+          <section>
+            <p className="mb-1.5 text-sm font-medium">Fahrzeug</p>
+            <p className="text-sm">
+              {job.vehicleMake} {job.vehicleModel}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {job.licensePlate}
+            </p>
+            {job.vehicleHsn && job.vehicleTsn && (
+              <p className="mt-1 font-mono text-xs text-muted-foreground">
+                KBA-Nummer: HSN {job.vehicleHsn} / TSN {job.vehicleTsn}
+              </p>
+            )}
           </section>
 
           <section>
@@ -256,6 +271,26 @@ export function JobDrawer({
                         label={PART_STATUS_LABELS[part.status]}
                       />
                     </button>
+                    {part.status === "benoetigt" && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        nativeButton={false}
+                        render={
+                          <a
+                            href={`https://www.google.com/search?q=${encodeURIComponent(
+                              `${part.name} ${job.vehicleMake} ${job.vehicleModel} kaufen`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          />
+                        }
+                        aria-label={`${part.name} bei Google suchen`}
+                        title="Bei Google suchen"
+                      >
+                        <Search className="size-3.5" />
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="ghost"

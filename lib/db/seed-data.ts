@@ -3,6 +3,7 @@ import * as schema from "./schema";
 import { SERVICES } from "@/lib/domain/services";
 import { SLOTS } from "@/lib/domain/slots";
 import { addDaysISO, parseDateISO, todayISO } from "@/lib/domain/calendar";
+import { HSN_TSN_ENTRIES } from "@/lib/domain/vehicle-lookup";
 
 function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -161,7 +162,10 @@ export async function seedDatabase(
       usedSlots.add(slot);
 
       const service = pick(SERVICES);
-      const vehicle = pick(VEHICLES);
+      // ~40% of jobs use a vehicle from the KBA-Nummer demo table, so the
+      // HSN/TSN shown in the job drawer is realistic (make/model match).
+      const kbaVehicle = Math.random() < 0.4 ? pick(HSN_TSN_ENTRIES) : null;
+      const vehicle = kbaVehicle ?? pick(VEHICLES);
       const unassigned = Math.random() < 0.15;
       const mechanic = unassigned ? null : pick(insertedMechanics);
 
@@ -170,6 +174,8 @@ export async function seedDatabase(
         customerPhone: `01${randomInt(50, 79)} ${randomInt(1000000, 9999999)}`,
         vehicleMake: vehicle.make,
         vehicleModel: vehicle.model,
+        vehicleHsn: kbaVehicle?.hsn ?? null,
+        vehicleTsn: kbaVehicle?.tsn ?? null,
         licensePlate: randomPlate(),
         serviceType: service.id,
         serviceLabel: service.label,

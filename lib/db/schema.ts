@@ -56,6 +56,10 @@ export const jobs = pgTable("jobs", {
   vehicleMake: text("vehicle_make").notNull(),
   vehicleModel: text("vehicle_model").notNull(),
   licensePlate: text("license_plate").notNull(),
+  // KBA-Schlüsselnummer (Fahrzeugschein Feld 2.1/2.2). Optional — most
+  // jobs are entered without it, it just speeds up make/model entry.
+  vehicleHsn: text("vehicle_hsn"),
+  vehicleTsn: text("vehicle_tsn"),
 
   // Same slugs as the booking site's lib/site-config.ts services.
   serviceType: text("service_type").notNull(),

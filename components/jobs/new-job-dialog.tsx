@@ -32,6 +32,7 @@ import { SERVICES } from "@/lib/domain/services";
 import { SLOTS } from "@/lib/domain/slots";
 import { todayISO } from "@/lib/domain/calendar";
 import type { Mechanic } from "@/lib/repositories/types";
+import { HsnTsnLookup } from "@/components/jobs/hsn-tsn-lookup";
 
 export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
   const [open, setOpen] = useState(false);
@@ -42,6 +43,8 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
     handleSubmit,
     control,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<NewJobValues>({
     resolver: zodResolver(newJobSchema),
@@ -50,6 +53,8 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
       customerPhone: "",
       vehicleMake: "",
       vehicleModel: "",
+      vehicleHsn: "",
+      vehicleTsn: "",
       licensePlate: "",
       serviceType: SERVICES[0].id,
       date: todayISO(),
@@ -58,6 +63,9 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
       notes: "",
     },
   });
+
+  const hsn = watch("vehicleHsn") ?? "";
+  const tsn = watch("vehicleTsn") ?? "";
 
   async function onSubmit(values: NewJobValues) {
     const result = await createJobAction(values);
@@ -121,6 +129,17 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
               )}
             </div>
           </div>
+
+          <HsnTsnLookup
+            hsn={hsn}
+            tsn={tsn}
+            onHsnChange={(v) => setValue("vehicleHsn", v)}
+            onTsnChange={(v) => setValue("vehicleTsn", v)}
+            onDecoded={(result) => {
+              setValue("vehicleMake", result.make);
+              setValue("vehicleModel", result.model);
+            }}
+          />
 
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-1.5">

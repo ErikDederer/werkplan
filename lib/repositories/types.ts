@@ -59,6 +59,8 @@ export type Job = {
   vehicleMake: string;
   vehicleModel: string;
   licensePlate: string;
+  vehicleHsn: string | null;
+  vehicleTsn: string | null;
   serviceType: string;
   serviceLabel: string;
   date: string; // YYYY-MM-DD
@@ -100,6 +102,8 @@ export type NewJobInput = {
   vehicleMake: string;
   vehicleModel: string;
   licensePlate: string;
+  vehicleHsn?: string | null;
+  vehicleTsn?: string | null;
   serviceType: string;
   serviceLabel: string;
   date: string;

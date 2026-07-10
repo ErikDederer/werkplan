@@ -11,6 +11,8 @@ export const newJobSchema = z.object({
     .min(6, "Bitte geben Sie eine Telefonnummer ein."),
   vehicleMake: z.string().trim().min(1, "Bitte geben Sie die Marke an."),
   vehicleModel: z.string().trim().min(1, "Bitte geben Sie das Modell an."),
+  vehicleHsn: z.string().trim().max(4).optional().or(z.literal("")),
+  vehicleTsn: z.string().trim().max(3).optional().or(z.literal("")),
   licensePlate: z
     .string()
     .trim()

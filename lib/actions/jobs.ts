@@ -43,6 +43,8 @@ export async function createJobAction(
     vehicleMake: v.vehicleMake,
     vehicleModel: v.vehicleModel,
     licensePlate: v.licensePlate,
+    vehicleHsn: v.vehicleHsn || null,
+    vehicleTsn: v.vehicleTsn || null,
     serviceType: v.serviceType,
     serviceLabel: serviceLabelFor(v.serviceType),
     date: v.date,

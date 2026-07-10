@@ -45,6 +45,7 @@ export async function createJobAction(
     licensePlate: v.licensePlate,
     vehicleHsn: v.vehicleHsn || null,
     vehicleTsn: v.vehicleTsn || null,
+    mileageKm: v.mileageKm ? Number(v.mileageKm) : null,
     serviceType: v.serviceType,
     serviceLabel: serviceLabelFor(v.serviceType),
     date: v.date,

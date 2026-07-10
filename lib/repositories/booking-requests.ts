@@ -85,6 +85,7 @@ export async function acceptBookingRequest(
     vehicleMake: request.vehicleMake,
     vehicleModel: request.vehicleModel,
     licensePlate: request.licensePlate,
+    mileageKm: request.mileageKm,
     serviceType: request.serviceType,
     serviceLabel: serviceLabelFor(request.serviceType),
     date: request.requestedDate,

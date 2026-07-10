@@ -60,6 +60,9 @@ export const jobs = pgTable("jobs", {
   // jobs are entered without it, it just speeds up make/model entry.
   vehicleHsn: text("vehicle_hsn"),
   vehicleTsn: text("vehicle_tsn"),
+  // Nullable: booking_requests always has it (booking site requires it),
+  // but a manually-created job might not.
+  mileageKm: integer("mileage_km"),
 
   // Same slugs as the booking site's lib/site-config.ts services.
   serviceType: text("service_type").notNull(),

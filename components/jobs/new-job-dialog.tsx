@@ -55,6 +55,7 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
       vehicleModel: "",
       vehicleHsn: "",
       vehicleTsn: "",
+      mileageKm: "",
       licensePlate: "",
       serviceType: SERVICES[0].id,
       date: todayISO(),
@@ -141,7 +142,7 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
             }}
           />
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="vehicleMake">Marke</Label>
               <Input id="vehicleMake" {...register("vehicleMake")} />
@@ -150,6 +151,9 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
               <Label htmlFor="vehicleModel">Modell</Label>
               <Input id="vehicleModel" {...register("vehicleModel")} />
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="licensePlate">Kennzeichen</Label>
               <Input
@@ -160,6 +164,20 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
               {errors.licensePlate && (
                 <p className="text-xs text-destructive">
                   {errors.licensePlate.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mileageKm">Kilometerstand</Label>
+              <Input
+                id="mileageKm"
+                inputMode="numeric"
+                placeholder="km"
+                {...register("mileageKm")}
+              />
+              {errors.mileageKm && (
+                <p className="text-xs text-destructive">
+                  {errors.mileageKm.message}
                 </p>
               )}
             </div>

@@ -18,6 +18,12 @@ export const newJobSchema = z.object({
     .trim()
     .min(4, "Bitte geben Sie ein gültiges Kennzeichen an.")
     .transform((v) => v.toUpperCase()),
+  mileageKm: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^\d+$/.test(v), "Bitte geben Sie eine gültige Zahl ein.")
+    .optional()
+    .or(z.literal("")),
   serviceType: z.enum(serviceIds, {
     message: "Bitte wählen Sie eine Leistung aus.",
   }),

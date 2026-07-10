@@ -136,6 +136,8 @@ export function JobDrawer({
             </p>
             <p className="text-sm text-muted-foreground">
               {job.licensePlate}
+              {job.mileageKm != null &&
+                ` · ${job.mileageKm.toLocaleString("de-DE")} km`}
             </p>
             {job.vehicleHsn && job.vehicleTsn && (
               <p className="mt-1 font-mono text-xs text-muted-foreground">

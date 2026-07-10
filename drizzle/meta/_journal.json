@@ -22,6 +22,13 @@
       "when": 1783671234158,
       "tag": "0002_add_vehicle_hsn_tsn",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1783672880544,
+      "tag": "0003_add_jobs_mileage_km",
+      "breakpoints": true
     }
   ]
 }

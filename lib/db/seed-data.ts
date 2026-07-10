@@ -176,6 +176,7 @@ export async function seedDatabase(
         vehicleModel: vehicle.model,
         vehicleHsn: kbaVehicle?.hsn ?? null,
         vehicleTsn: kbaVehicle?.tsn ?? null,
+        mileageKm: Math.random() < 0.85 ? randomInt(8000, 210000) : null,
         licensePlate: randomPlate(),
         serviceType: service.id,
         serviceLabel: service.label,

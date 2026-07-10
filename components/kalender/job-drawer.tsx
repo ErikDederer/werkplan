@@ -141,7 +141,7 @@ export function JobDrawer({
             </p>
             {job.vehicleHsn && job.vehicleTsn && (
               <p className="mt-1 font-mono text-xs text-muted-foreground">
-                KBA-Nummer: HSN {job.vehicleHsn} / TSN {job.vehicleTsn}
+                KBA-Nummer: HSN: {job.vehicleHsn} / TSN: {job.vehicleTsn}
               </p>
             )}
           </section>

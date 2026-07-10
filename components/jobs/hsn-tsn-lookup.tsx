@@ -68,7 +68,7 @@ export function HsnTsnLookup({
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <div className="space-y-1">
           <Label htmlFor="vehicleHsn" className="text-xs text-muted-foreground">
-            HSN
+            HSN:
           </Label>
           <Input
             id="vehicleHsn"
@@ -82,7 +82,7 @@ export function HsnTsnLookup({
         </div>
         <div className="space-y-1">
           <Label htmlFor="vehicleTsn" className="text-xs text-muted-foreground">
-            TSN
+            TSN:
           </Label>
           <Input
             id="vehicleTsn"

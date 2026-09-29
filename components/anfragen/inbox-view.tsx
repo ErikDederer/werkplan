@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Check, Inbox, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { InboxWatcher } from "@/components/anfragen/inbox-watcher";
 import { formatFullDayLabel } from "@/lib/domain/calendar";
 import { serviceLabelFor } from "@/lib/domain/services";
 import {
@@ -48,7 +47,7 @@ export function InboxView({
 
   return (
     <div className="p-4 sm:p-6">
-      <InboxWatcher />
+      
 
       {requests.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-16 text-center">

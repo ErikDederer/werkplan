@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, gte, inArray, lt, ne } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { getStaffDb } from "@/lib/db/staff-client";
 import { jobs, mechanics } from "@/lib/db/schema";
 import type { Mechanic } from "./types";
 
@@ -16,7 +16,7 @@ function toMechanic(row: typeof mechanics.$inferSelect): Mechanic {
 }
 
 export async function listMechanics(): Promise<Mechanic[]> {
-  const rows = await getDb().select().from(mechanics).orderBy(mechanics.name);
+  const rows = await (await getStaffDb()).select().from(mechanics).orderBy(mechanics.name);
   return rows.map(toMechanic);
 }
 
@@ -24,7 +24,7 @@ export async function listMechanics(): Promise<Mechanic[]> {
 export async function getBookedHoursByMechanicForDate(
   date: string
 ): Promise<Map<string, number>> {
-  const rows = await getDb()
+  const rows = await (await getStaffDb())
     .select({
       mechanicId: jobs.mechanicId,
       durationMinutes: jobs.durationMinutes,
@@ -48,7 +48,7 @@ export async function getBookedHoursByMechanicForRange(
   startDate: string,
   endDateExclusive: string
 ): Promise<Map<string, number>> {
-  const rows = await getDb()
+  const rows = await (await getStaffDb())
     .select({
       mechanicId: jobs.mechanicId,
       date: jobs.date,
@@ -74,7 +74,7 @@ export async function getBookedHoursByMechanicForRange(
 
 export async function getMechanicsByIds(ids: string[]): Promise<Mechanic[]> {
   if (ids.length === 0) return [];
-  const rows = await getDb()
+  const rows = await (await getStaffDb())
     .select()
     .from(mechanics)
     .where(inArray(mechanics.id, ids));

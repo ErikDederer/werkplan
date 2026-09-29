@@ -1,5 +1,7 @@
 "use server";
 
+import { requireStaff } from "@/lib/auth/session";
+
 import { revalidatePath } from "next/cache";
 import {
   addJobPart,
@@ -28,6 +30,7 @@ function revalidateJobViews() {
 export async function createJobAction(
   values: NewJobValues
 ): Promise<ActionResult<Job>> {
+  await requireStaff();
   const parsed = newJobSchema.safeParse(values);
   if (!parsed.success) {
     return {
@@ -63,6 +66,7 @@ export async function updateJobStatusAction(
   jobId: string,
   status: JobStatus
 ): Promise<ActionResult<Job>> {
+  await requireStaff();
   try {
     const job = await updateJobStatus(jobId, status);
     revalidateJobViews();
@@ -78,6 +82,7 @@ export async function rescheduleJobAction(
   date: string,
   slot: string
 ): Promise<ActionResult<Job>> {
+  await requireStaff();
   try {
     const job = await rescheduleJob(jobId, date, slot);
     revalidateJobViews();
@@ -92,6 +97,7 @@ export async function assignMechanicAction(
   jobId: string,
   mechanicId: string | null
 ): Promise<ActionResult<Job>> {
+  await requireStaff();
   try {
     const job = await assignMechanic(jobId, mechanicId);
     revalidateJobViews();
@@ -106,6 +112,7 @@ export async function updateJobNotesAction(
   jobId: string,
   notes: string
 ): Promise<ActionResult<Job>> {
+  await requireStaff();
   try {
     const job = await updateJobNotes(jobId, notes || null);
     revalidateJobViews();
@@ -120,6 +127,7 @@ export async function updatePartStatusAction(
   partId: string,
   status: PartStatus
 ): Promise<ActionResult<JobPart>> {
+  await requireStaff();
   try {
     const part = await updatePartStatus(partId, status);
     revalidateJobViews();
@@ -135,6 +143,7 @@ export async function addJobPartAction(
   name: string,
   etaDate?: string
 ): Promise<ActionResult<JobPart>> {
+  await requireStaff();
   if (!name.trim()) {
     return { ok: false, message: "Bitte geben Sie einen Namen an." };
   }
@@ -151,6 +160,7 @@ export async function addJobPartAction(
 export async function removeJobPartAction(
   partId: string
 ): Promise<ActionResult<undefined>> {
+  await requireStaff();
   try {
     await removeJobPart(partId);
     revalidateJobViews();

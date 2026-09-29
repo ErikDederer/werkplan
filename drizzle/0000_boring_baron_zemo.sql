@@ -26,16 +26,11 @@ CREATE TABLE IF NOT EXISTS "booking_requests" (
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "booking_requests_requested_date_idx" ON "booking_requests" ("requested_date");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "booking_requests_status_idx" ON "booking_requests" ("status");--> statement-breakpoint
+-- Browser/API roles have no access to booking data. Reads go through the
+-- authenticated server data layer. Apply 0004 for the full shared-table lockdown.
 ALTER TABLE "booking_requests" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
--- Demo has no auth: the anon key needs SELECT so the browser-side
--- Supabase Realtime subscription in WerkPlan's inbox can receive
--- postgres_changes events. Writes still go exclusively through the
--- service-role key server-side (site's lib/actions/booking.ts) or
--- through Drizzle's direct Postgres connection (bypasses RLS). A
--- production version would scope this to authenticated workshop staff.
 DROP POLICY IF EXISTS "Demo: allow anon select for realtime" ON "booking_requests";--> statement-breakpoint
-CREATE POLICY "Demo: allow anon select for realtime" ON "booking_requests"
-	FOR SELECT TO anon USING (true);--> statement-breakpoint
+REVOKE ALL PRIVILEGES ON TABLE "booking_requests" FROM PUBLIC, anon, authenticated;--> statement-breakpoint
 DO $$
 BEGIN
 	IF NOT EXISTS (

@@ -1,5 +1,7 @@
 "use server";
 
+import { requireStaff } from "@/lib/auth/session";
+
 import { revalidatePath } from "next/cache";
 import {
   acceptBookingRequest,
@@ -18,6 +20,7 @@ function revalidateAfterInboxChange() {
 export async function acceptBookingRequestAction(
   requestId: string
 ): Promise<ActionResult<Job>> {
+  await requireStaff();
   try {
     const job = await acceptBookingRequest(requestId);
     revalidateAfterInboxChange();
@@ -31,6 +34,7 @@ export async function acceptBookingRequestAction(
 export async function declineBookingRequestAction(
   requestId: string
 ): Promise<ActionResult<undefined>> {
+  await requireStaff();
   try {
     await declineBookingRequest(requestId);
     revalidateAfterInboxChange();

@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { getStaffDb } from "@/lib/db/staff-client";
 import { bookingRequests, jobs } from "@/lib/db/schema";
 import { createJob } from "./jobs";
 import type { BookingRequest, Job } from "./types";
@@ -32,7 +32,7 @@ function toBookingRequest(
 export async function listPendingBookingRequests(): Promise<
   BookingRequest[]
 > {
-  const rows = await getDb()
+  const rows = await (await getStaffDb())
     .select()
     .from(bookingRequests)
     .where(eq(bookingRequests.status, "neu"))
@@ -57,7 +57,7 @@ export async function hasSlotConflict(
   const mechanicsList = await listMechanics();
   if (mechanicsList.length === 0) return false;
 
-  const rows = await getDb()
+  const rows = await (await getStaffDb())
     .select({ mechanicId: jobs.mechanicId })
     .from(jobs)
     .where(and(eq(jobs.date, date), eq(jobs.slot, slot)));
@@ -73,7 +73,7 @@ export async function acceptBookingRequest(
   id: string,
   mechanicId?: string | null
 ): Promise<Job> {
-  const [request] = await getDb()
+  const [request] = await (await getStaffDb())
     .select()
     .from(bookingRequests)
     .where(eq(bookingRequests.id, id));
@@ -95,7 +95,7 @@ export async function acceptBookingRequest(
     notes: request.note,
   });
 
-  await getDb()
+  await (await getStaffDb())
     .update(bookingRequests)
     .set({ status: "angenommen" })
     .where(eq(bookingRequests.id, id));
@@ -104,7 +104,7 @@ export async function acceptBookingRequest(
 }
 
 export async function declineBookingRequest(id: string): Promise<void> {
-  await getDb()
+  await (await getStaffDb())
     .update(bookingRequests)
     .set({ status: "abgelehnt" })
     .where(eq(bookingRequests.id, id));

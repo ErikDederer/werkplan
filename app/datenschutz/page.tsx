@@ -38,17 +38,15 @@ export default function DatenschutzPage() {
 
           <section>
             <h2 className="text-base font-semibold">
-              2. Öffentliche Demo — bitte keine echten Daten eingeben
+              2. Geschützter Mitarbeiterbereich
             </h2>
             <p className="mt-2">
-              WerkPlan ist eine öffentlich zugängliche Produkt-Demo ohne
-              Login. Alle Kunden-, Fahrzeug- und Auftragsdaten, die Sie in
-              der Anwendung sehen oder selbst anlegen, sind frei erfundene
-              Demo-Daten. Sie werden in einer gemeinsam genutzten Datenbank
-              gespeichert, die jede Besucherin und jeder Besucher der Demo
-              einsehen und verändern kann, und täglich automatisch
-              zurückgesetzt. Bitte geben Sie hier keine echten
-              personenbezogenen Daten ein.
+              WerkPlan ist ein Konzeptprojekt mit Anmeldung für freigeschaltete
+              Mitarbeiter. Kunden-, Fahrzeug- und Auftragsdaten werden in
+              Supabase gespeichert. Der Zugriff erfolgt nach einer serverseitigen
+              Berechtigungsprüfung. Es gibt keinen öffentlichen Zugriff auf
+              diese Daten und keinen automatischen Demo-Reset. Verwenden Sie
+              für die Erprobung weiterhin ausschließlich erfundene Testdaten.
             </p>
           </section>
 
@@ -67,24 +65,23 @@ export default function DatenschutzPage() {
             </p>
             <p className="mt-2">
               Diese Anwendung verwendet keine Analyse- oder
-              Marketing-Cookies und keine Tracking-Dienste Dritter. Da es
-              keine Anmeldung gibt, werden auch keine Session-Cookies
-              gesetzt — ein Cookie-Banner ist daher nicht erforderlich.
+              Marketing-Cookies und keine Tracking-Dienste Dritter. Für die
+              Anmeldung wird ein technisch notwendiges, für JavaScript nicht
+              lesbares Sitzungscookie gesetzt. Es läuft spätestens nach einer
+              Stunde ab und wird beim Abmelden aus dem Browser entfernt.
             </p>
           </section>
 
           <section>
             <h2 className="text-base font-semibold">
-              4. Live-Verbindung (Supabase Realtime)
+              4. Anmeldung und Aktualisierung
             </h2>
             <p className="mt-2">
-              Die Ansicht &bdquo;Neue Anfragen&ldquo; hält über eine
-              WebSocket-Verbindung zu unserem Datenbank-Anbieter Supabase
-              (Supabase Inc.) eine Live-Verbindung offen, damit neue
-              Online-Anfragen ohne Neuladen der Seite angezeigt werden. Über
-              diese Verbindung werden ausschließlich die Demo-Auftragsdaten
-              aus Abschnitt 2 übertragen, keine weiteren personenbezogenen
-              Daten der Besucherin oder des Besuchers.
+              Die Anmeldung wird über Supabase Auth geprüft. Die eingegebenen
+              Zugangsdaten werden dafür verschlüsselt an diesen Dienst übermittelt.
+              Bei geöffnetem WerkPlan aktualisiert der Browser die Daten regelmäßig
+              über den geschützten Anwendungsserver. Es besteht kein direkter
+              öffentlicher Datenbankzugriff aus dem Browser.
             </p>
           </section>
 

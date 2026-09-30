@@ -1,10 +1,10 @@
+import { requireStaff } from "@/lib/auth/session";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { InboxProvider } from "@/lib/inbox-context";
 import { countPendingBookingRequests } from "@/lib/repositories/booking-requests";
 
-// Live, frequently-mutated demo data with no auth/caching story — every
-// dashboard route renders per-request rather than being statically optimized.
+// Staff-only data: render per request and authorize again at the data layer.
 export const dynamic = "force-dynamic";
 
 export default async function DashboardLayout({
@@ -12,6 +12,7 @@ export default async function DashboardLayout({
 }: {
   children: ReactNode;
 }) {
+  await requireStaff();
   const pendingCount = await countPendingBookingRequests();
 
   return (

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { DemoResetButton } from "@/components/layout/demo-reset-button";
+import { signOut } from "@/lib/actions/auth";
 import { siteConfig } from "@/lib/site-config";
 
 export function Footer() {
@@ -31,7 +31,7 @@ export function Footer() {
           <Badge variant="secondary" className="whitespace-nowrap">
             Konzeptprojekt
           </Badge>
-          <DemoResetButton />
+          <form action={signOut}><button className="hover:underline">Abmelden</button></form>
         </div>
       </div>
     </footer>

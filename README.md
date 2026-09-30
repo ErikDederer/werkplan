@@ -1,68 +1,35 @@
 # WerkPlan
 
-Werkstattverwaltung für Kfz-Betriebe — Kalender, Auslastung, Aufträge und
-eine live Anfragen-Inbox für die öffentliche Buchungsseite. Demo-Projekt,
-siehe [ARCHITECTURE.md](ARCHITECTURE.md) für die Datenschicht und den
-gemeinsamen Vertrag mit der Buchungsseite.
+Werkstattverwaltung mit Kalender, Auslastung, Aufträgen und einer Anfragen-Inbox für die öffentliche Buchungsseite. Der Mitarbeiterbereich erfordert Supabase Auth und eine serverseitige Freigabe; das Projekt ist keine offene, gemeinsam veränderbare Demo mehr.
 
-## Setup
+## Einrichtung
 
-1. **Supabase-Projekt** anlegen (oder das gemeinsame Projekt mit der
-   Buchungsseite `autowerkstatt-online-buchung` verwenden, falls es
-   bereits existiert).
-2. `.env.example` nach `.env.local` kopieren und ausfüllen:
-   - `SUPABASE_DB_URL` — Connection String (Transaction Pooler, Port 6543)
-   - `SUPABASE_DB_URL_MIGRATE` — Connection String (Direct, Port 5432),
-     für Migrationen/Seed
-   - `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` — für
-     die Realtime-Inbox im Browser
-   - `DEMO_RESET_SECRET` — beliebiger Zufallsstring, schützt
-     `/api/demo/reset`
-3. Migration ausführen:
-   ```bash
-   npm run db:migrate
-   ```
-4. Demo-Daten einspielen:
-   ```bash
-   npm run db:seed
-   ```
-5. Entwicklungsserver starten:
-   ```bash
-   npm run dev
-   ```
+1. `npm ci` ausführen und `.env.example` nach `.env.local` kopieren.
+2. `SUPABASE_DB_URL` für Drizzle und `SUPABASE_DB_URL_MIGRATE` für Wartungsarbeiten setzen.
+3. Für die Anmeldung `SUPABASE_AUTH_URL` und `SUPABASE_AUTH_PUBLISHABLE_KEY` aus demselben Supabase-Projekt setzen. Hier einen Publishable-/Anon-Schlüssel verwenden, niemals den Service-Role-Schlüssel.
+4. Mitarbeiter in Supabase Auth anlegen und ihre UUIDs in `WERKPLAN_STAFF_USER_IDS` eintragen (kommagetrennt). Eine erfolgreiche Anmeldung allein erteilt noch keinen Zugriff; nur freigegebene IDs sind berechtigt. Eine leere Liste sperrt den Bereich vollständig.
+5. Für eine neue Datenbank `npm run db:migrate` ausführen. Bei der bestehenden, ursprünglich per SQL/MCP migrierten Datenbank zunächst die Migrationshistorie prüfen: dort nicht blind alle alten Drizzle-Migrationen erneut ausführen. Die neue Zugriffsmigration ist `drizzle/0004_server_only_access.sql`.
+6. `npm run dev` starten und `/login` öffnen.
 
-## Scripts
+Sitzungen verwenden ein HttpOnly-Cookie (Secure in Produktion) und gelten höchstens eine Stunde, begrenzt durch die Token-Laufzeit. Danach ist eine erneute Anmeldung erforderlich. Ein Refresh-Token wird nicht gespeichert. Öffentliche Registrierung ist nicht Bestandteil dieser Anwendung; zusätzlich sollte sie in Supabase Auth deaktiviert sein.
 
-- `npm run db:generate` — neue Migration aus `lib/db/schema.ts` erzeugen
-- `npm run db:migrate` — Migrationen gegen `SUPABASE_DB_URL_MIGRATE`
-  ausführen
-- `npm run db:seed` — alle Tabellen leeren und Demo-Daten (4 Mechaniker,
-  ~35 Aufträge über die aktuelle Woche ±1 Woche, Ersatzteile, 3
-  Online-Anfragen) neu einspielen, mit Daten relativ zu "heute"
+## Datenzugriff
 
-## Struktur
+Die Buchungsseite schreibt weiterhin serverseitig mit dem Service-Role-Schlüssel in `booking_requests`. WerkPlan liest und bearbeitet Daten ausschließlich über Drizzle nach Prüfung des Mitarbeiters. Alle Repository-Abfragen verwenden `getStaffDb()`; eine Layout-Prüfung allein wäre für Server Actions nicht ausreichend.
 
-- `/kalender` — Wochenkalender, Drag & Drop zum Umplanen
-- `/auslastung` — Mechaniker-Auslastung, nicht zugewiesene Aufträge
-- `/auftraege` — Tabelle aller Aufträge mit Suche/Filtern
-- Auftrags-Detail als Drawer (Status, Ersatzteile, Zuweisung, Notizen)
-- "Neue Anfragen"-Inbox — live über Supabase Realtime, siehe
-  [ARCHITECTURE.md](ARCHITECTURE.md#realtime-inbox)
+Direkte Browser-/API-Zugriffe mit den Rollen `anon` und `authenticated` sind auf `booking_requests`, `jobs`, `job_parts` und `mechanics` gesperrt. Die Inbox aktualisiert sich bei sichtbarer Seite alle 15 Sekunden über den geschützten Server. Die alte öffentliche Realtime-Verbindung ist entfernt.
 
-## Verbindung zur Buchungsseite
+## Prüfung
 
-`booking_requests` wird von der öffentlichen Buchungsseite
-(`autowerkstatt-online-buchung`, `/termin`) befüllt und von WerkPlan
-gelesen/verwaltet. Details und der Schema-Vertrag stehen in
-[ARCHITECTURE.md](ARCHITECTURE.md#shared-contract-booking_requests).
+```bash
+npm run lint
+npx tsc --noEmit
+node --import tsx --test tests/auth.test.ts
+npm run build
+```
 
 ## Demo-Reset
 
-Die Demo ist öffentlich und wird von Besuchern verändert. Sie wird
-täglich um 04:00 Uhr per Vercel Cron zurückgesetzt (`vercel.json` →
-`POST /api/demo/reset`), zusätzlich gibt es einen "Demo zurücksetzen"-
-Button im Footer. Siehe [ARCHITECTURE.md](ARCHITECTURE.md#demo-reset).
+Web-Reset und nächtlicher Cron sind deaktiviert: die alte Reset-Funktion würde auch eingegangene Buchungsanfragen löschen. `npm run db:seed` ist weiterhin ein bewusst auszuführendes, destruktives Entwicklungswerkzeug und darf nur gegen eine isolierte Testdatenbank laufen.
 
-Kein Login: Die Demo ist bewusst offen. Eine Produktivversion würde
-Supabase Auth + Row Level Security pro Werkstatt ergänzen, siehe
-[ARCHITECTURE.md](ARCHITECTURE.md#no-auth).
+Weitere Details und die Reihenfolge der Umstellung stehen in [ARCHITECTURE.md](ARCHITECTURE.md).

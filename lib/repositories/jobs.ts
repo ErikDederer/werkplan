@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, eq, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { getStaffDb } from "@/lib/db/staff-client";
 import { jobParts, jobs } from "@/lib/db/schema";
 import { addDaysISO } from "@/lib/domain/calendar";
 import type {
@@ -49,7 +49,7 @@ function toPart(row: typeof jobParts.$inferSelect): JobPart {
 async function attachParts(jobRows: Job[]): Promise<JobWithParts[]> {
   if (jobRows.length === 0) return [];
   const ids = jobRows.map((j) => j.id);
-  const parts = await getDb()
+  const parts = await (await getStaffDb())
     .select()
     .from(jobParts)
     .where(inArray(jobParts.jobId, ids));
@@ -69,7 +69,7 @@ export async function listJobsInRange(
   startDate: string,
   endDateExclusive: string
 ): Promise<JobWithParts[]> {
-  const rows = await getDb()
+  const rows = await (await getStaffDb())
     .select()
     .from(jobs)
     .where(and(gte(jobs.date, startDate), lt(jobs.date, endDateExclusive)))
@@ -101,7 +101,7 @@ export async function listAllJobs(
     conditions.push(eq(jobs.mechanicId, filters.mechanicId));
   }
 
-  const rows = await getDb()
+  const rows = await (await getStaffDb())
     .select()
     .from(jobs)
     .where(conditions.length ? and(...conditions) : undefined)
@@ -119,14 +119,14 @@ export async function listAllJobs(
 }
 
 export async function getJob(id: string): Promise<JobWithParts | null> {
-  const [row] = await getDb().select().from(jobs).where(eq(jobs.id, id));
+  const [row] = await (await getStaffDb()).select().from(jobs).where(eq(jobs.id, id));
   if (!row) return null;
   const [withParts] = await attachParts([toJob(row)]);
   return withParts;
 }
 
 export async function createJob(input: NewJobInput): Promise<Job> {
-  const [row] = await getDb()
+  const [row] = await (await getStaffDb())
     .insert(jobs)
     .values({
       customerName: input.customerName,
@@ -153,7 +153,7 @@ export async function updateJobStatus(
   id: string,
   status: JobStatus
 ): Promise<Job> {
-  const [row] = await getDb()
+  const [row] = await (await getStaffDb())
     .update(jobs)
     .set({ status, updatedAt: new Date() })
     .where(eq(jobs.id, id))
@@ -166,7 +166,7 @@ export async function rescheduleJob(
   date: string,
   slot: string
 ): Promise<Job> {
-  const [row] = await getDb()
+  const [row] = await (await getStaffDb())
     .update(jobs)
     .set({ date, slot, updatedAt: new Date() })
     .where(eq(jobs.id, id))
@@ -178,7 +178,7 @@ export async function assignMechanic(
   id: string,
   mechanicId: string | null
 ): Promise<Job> {
-  const [row] = await getDb()
+  const [row] = await (await getStaffDb())
     .update(jobs)
     .set({ mechanicId, updatedAt: new Date() })
     .where(eq(jobs.id, id))
@@ -190,7 +190,7 @@ export async function updateJobNotes(
   id: string,
   notes: string | null
 ): Promise<Job> {
-  const [row] = await getDb()
+  const [row] = await (await getStaffDb())
     .update(jobs)
     .set({ notes, updatedAt: new Date() })
     .where(eq(jobs.id, id))
@@ -233,7 +233,7 @@ export async function updatePartStatus(
   status: PartStatus,
   etaDate?: string | null
 ): Promise<JobPart> {
-  const [row] = await getDb()
+  const [row] = await (await getStaffDb())
     .update(jobParts)
     .set({ status, ...(etaDate !== undefined ? { etaDate } : {}) })
     .where(eq(jobParts.id, partId))
@@ -246,7 +246,7 @@ export async function addJobPart(
   name: string,
   etaDate?: string | null
 ): Promise<JobPart> {
-  const [row] = await getDb()
+  const [row] = await (await getStaffDb())
     .insert(jobParts)
     .values({ jobId, name, etaDate: etaDate ?? null })
     .returning();
@@ -254,5 +254,5 @@ export async function addJobPart(
 }
 
 export async function removeJobPart(partId: string): Promise<void> {
-  await getDb().delete(jobParts).where(eq(jobParts.id, partId));
+  await (await getStaffDb()).delete(jobParts).where(eq(jobParts.id, partId));
 }

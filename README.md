@@ -33,3 +33,23 @@ npm run build
 Web-Reset und nächtlicher Cron sind deaktiviert: die alte Reset-Funktion würde auch eingegangene Buchungsanfragen löschen. `npm run db:seed` ist weiterhin ein bewusst auszuführendes, destruktives Entwicklungswerkzeug und darf nur gegen eine isolierte Testdatenbank laufen.
 
 Weitere Details und die Reihenfolge der Umstellung stehen in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+### Password recovery in production
+
+Set Supabase Authentication → URL Configuration → Site URL to
+`https://werkplan.vercel.app/reset-password`. This is the default landing page
+for recovery emails sent from the Supabase dashboard. The app's
+`/forgot-password` form explicitly uses the same URL. Do not leave the default
+`localhost:3000` URL in the hosted project. This shared project currently uses
+Auth for WerkPlan staff; review the default landing page before adding other
+Auth clients.
+
+Recovery links initialize an in-memory Supabase session on `/reset-password`;
+tokens are removed from the address bar and are not persisted in browser storage.
+After the user saves a new password, the temporary session is signed out and the
+user signs in normally at `/login`. Recovery never creates a WerkPlan staff
+cookie or changes the staff allowlist. Invalid, expired, already-used links and
+reloads after token removal require a fresh email. Previously sent localhost
+links should be discarded and a new email requested after updating the Site URL.
+Only the publishable key is passed to the recovery client; no privileged key is
+used. Supabase email rate limits apply.

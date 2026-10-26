@@ -1,42 +1,85 @@
 # WerkPlan
 
-Werkstattverwaltung mit Kalender, Auslastung, Aufträgen und einer Anfragen-Inbox für die öffentliche Buchungsseite. Der Mitarbeiterbereich erfordert Supabase Auth und eine serverseitige Freigabe.
+Werkstattverwaltung für Kfz-Betriebe und Backend der Plattform: Kalender,
+Auslastung, Aufträge, Anfragen-Inbox, Leistungskatalog, Ressourcen und
+Kundenstamm — plus die öffentliche Buchungs-API für die Werkstatt-Website
+(`../autowerkstatt-online-buchung`) und die Datenbasis der Mechaniker-App
+(`../werkplan-mobile`). Architektur: [ARCHITECTURE.md](ARCHITECTURE.md),
+Entscheidungen: [docs/decisions.md](docs/decisions.md).
 
-**Öffentliche Demo:** WerkPlan und die Buchungsseite teilen sich eine Demo-Datenbank. Der gemeinsame Demo-Zugang `demo@example.com` ist in `WERKPLAN_STAFF_USER_IDS` freigegeben; alle Daten werden täglich zurückgesetzt (siehe [Demo-Reset](#demo-reset)). Der frühere, nicht öffentliche Stand ist als Tag `pre-demo-2026-10-26` bzw. Branch `real-project` erhalten, die damaligen Daten im Schema `archive_20261026`.
+**Öffentliche Demo:** Alle drei Projekte teilen eine Demo-Datenbank, die jede
+Nacht um 02:00 UTC zurückgesetzt wird. Der Demo-Zugang `demo@example.com` ist
+Inhaber der Demo-Werkstatt „Autowerkstatt Nord“.
 
 ## Einrichtung
 
-1. `npm ci` ausführen und `.env.example` nach `.env.local` kopieren.
-2. `SUPABASE_DB_URL` für Drizzle und `SUPABASE_DB_URL_MIGRATE` für Wartungsarbeiten setzen.
-3. Für die Anmeldung `SUPABASE_AUTH_URL` und `SUPABASE_AUTH_PUBLISHABLE_KEY` aus demselben Supabase-Projekt setzen. Hier einen Publishable-/Anon-Schlüssel verwenden, niemals den Service-Role-Schlüssel.
-4. Mitarbeiter in Supabase Auth anlegen und ihre UUIDs in `WERKPLAN_STAFF_USER_IDS` eintragen (kommagetrennt). Eine erfolgreiche Anmeldung allein erteilt noch keinen Zugriff; nur freigegebene IDs sind berechtigt. Eine leere Liste sperrt den Bereich vollständig.
-5. Für eine neue Datenbank `npm run db:migrate` ausführen. Bei der bestehenden, ursprünglich per SQL/MCP migrierten Datenbank zunächst die Migrationshistorie prüfen: dort nicht blind alle alten Drizzle-Migrationen erneut ausführen. Die neue Zugriffsmigration ist `drizzle/0004_server_only_access.sql`.
-6. `npm run dev` starten und `/login` öffnen.
+1. `npm ci`, dann `.env.example` nach `.env.local` kopieren und ausfüllen
+   (Tabelle unten).
+2. Schema anwenden: `npm run db:push` (Supabase CLI, Dateien aus
+   `supabase/migrations`). `npm run db:push -- --dry-run` zeigt vorher, was
+   angewendet würde.
+3. Demo-Daten: `npm run db:seed` (läuft auch nächtlich per pg_cron).
+4. Optional Demo-Logins für Meister und Mechaniker (Mobile-App):
+   `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… node scripts/create-demo-users.mjs`.
+   Der Service-Role-Schlüssel wird nur für diesen Aufruf gebraucht und nirgends gespeichert.
+5. Website-Schlüssel ausstellen: `npx tsx scripts/rotate-site-key.ts autowerkstatt-nord`
+   und den ausgegebenen Wert als `WERKPLAN_API_KEY` bei der Website eintragen.
+6. `npm run dev` (Port 3000) und `/login` öffnen.
 
-Sitzungen verwenden ein HttpOnly-Cookie (Secure in Produktion) und gelten höchstens eine Stunde, begrenzt durch die Token-Laufzeit. Danach ist eine erneute Anmeldung erforderlich. Ein Refresh-Token wird nicht gespeichert. Öffentliche Registrierung ist nicht Bestandteil dieser Anwendung; zusätzlich sollte sie in Supabase Auth deaktiviert sein.
+### Umgebungsvariablen
 
-## Datenzugriff
+| Variable | Wofür | Hinweis |
+| --- | --- | --- |
+| `SUPABASE_DB_URL` | Drizzle-Laufzeitverbindung | Transaction Pooler, Port 6543 |
+| `SUPABASE_DB_URL_MIGRATE` | `db:push`, `db:seed`, Skripte | Direktverbindung, Port 5432 |
+| `SUPABASE_AUTH_URL` | Mitarbeiter-Login | `https://<ref>.supabase.co` |
+| `SUPABASE_AUTH_PUBLISHABLE_KEY` | Mitarbeiter-Login | Publishable/Anon-Key, nie Service-Role |
 
-Die Buchungsseite schreibt weiterhin serverseitig mit dem Service-Role-Schlüssel in `booking_requests`. WerkPlan liest und bearbeitet Daten ausschließlich über Drizzle nach Prüfung des Mitarbeiters. Alle Repository-Abfragen verwenden `getStaffDb()`; eine Layout-Prüfung allein wäre für Server Actions nicht ausreichend.
+Zugriff auf das Dashboard erhält, wer in `workshop_members` als `owner` oder
+`meister` eingetragen ist. Keine öffentliche Registrierung. Geheimnisse liegen
+nur in Server-Umgebungsvariablen; kein Schlüssel hat ein `NEXT_PUBLIC_`-Präfix.
 
-Direkte Browser-/API-Zugriffe mit den Rollen `anon` und `authenticated` sind auf `booking_requests`, `jobs`, `job_parts` und `mechanics` gesperrt. Die Inbox aktualisiert sich bei sichtbarer Seite alle 15 Sekunden über den geschützten Server. Die alte öffentliche Realtime-Verbindung ist entfernt.
+## Skripte
 
-## Prüfung
+- `npm run dev` / `npm run build` / `npm run lint`
+- `npm test` — Unit-Tests (Slot-Engine inkl. Sommerzeit, Anforderungen,
+  Auth-Policy, Formatierung, Feature-Flags)
+- `npm run test:int` — Integrationstest gegen die Demo-Datenbank: vier
+  parallele Buchungen desselben Slots → genau eine gewinnt (räumt auf)
+- `npm run db:push` — Migrationen anwenden
+- `npm run db:seed` — Demo-Daten neu erzeugen (destruktiv für die Demo-Werkstatt)
 
-```bash
-npm run lint
-npx tsc --noEmit
-node --import tsx --test tests/auth.test.ts
-npm run build
-```
+## Demo in 5 Minuten (Phase 1: intelligente Planung)
 
-## Demo-Reset
+1. **Website** (`localhost:3001/termin`): „Klimaservice“ wählen. Die ersten
+   freien Tage liegen nach Jonas' Urlaub — nur er hat die Qualifikation
+   Klimaservice. Uhrzeit wählen, Daten eingeben, „Termin verbindlich buchen“.
+2. **WerkPlan Kalender**: der Termin steht sofort im Kalender, Mechaniker und
+   Arbeitsplatz sind automatisch eingeplant, Quelle „Website“.
+3. **Doppelbuchung zeigen**: dieselbe Uhrzeit in einem zweiten Browserfenster
+   buchen → „Dieser Termin wurde gerade vergeben“ mit drei Alternativen.
+4. **Neuer Auftrag** (Topbar): Leistung + Tag wählen → nur freie Zeiten,
+   Mechaniker „automatisch“ oder einer der freien.
+5. **Anfragen**: offene Anfragen von Website und Telefon. Ist der Wunschtermin
+   frei, teilt „Annehmen“ Mechaniker und Arbeitsplatz automatisch zu; ist er
+   belegt, erscheinen die nächsten freien Termine zum direkten Annehmen.
+6. **Ressourcen**: Abwesenheit für einen Mechaniker eintragen → betroffene
+   Termine werden online nicht mehr angeboten. Hebebühne außer Betrieb
+   nehmen → weniger freie Slots.
+7. **Kunden & Fahrzeuge**: Filter „HU fällig“ zeigt die Kandidaten für die
+   HU-Erinnerung (Phase 3), inkl. Sprache und Einwilligungen.
+8. **Mobile-App** (Expo Go): als Mechaniker anmelden → „Mein Tag“; Verschieben
+   ist nur dem Meister erlaubt.
 
-Die Datenbank ist eine öffentliche Demo: `sql/demo_reset.sql` legt die Funktion `demo_admin.reset_werkplan_demo()` an und plant sie per `pg_cron` täglich um 02:00 UTC. Sie löscht alle Aufträge, Ersatzteile und Buchungsanfragen – auch von Besuchern eingegebene Daten – und erzeugt neue Beispieldaten relativ zum aktuellen Datum. Die Mechaniker bleiben erhalten. Die Datei wird manuell im Supabase-SQL-Editor ausgeführt und ist nicht Teil des Drizzle-Journals. Manuell zurücksetzen: `select * from demo_admin.reset_werkplan_demo();`
+## Struktur
 
-Der Web-Reset (`/api/demo/reset`) bleibt deaktiviert. `npm run db:seed` ist weiterhin ein bewusst auszuführendes, destruktives Entwicklungswerkzeug.
-
-Weitere Details und die Reihenfolge der Umstellung stehen in [ARCHITECTURE.md](ARCHITECTURE.md).
+- `app/(dashboard)/` — Kalender, Auslastung, Aufträge, Anfragen, Kunden,
+  Leistungen, Ressourcen
+- `app/api/public/v1/` — Buchungs-API für die Website
+- `lib/scheduling/` — Slot-Engine, Kontext-Loader, Buchungsservice, Zeitzonen
+- `lib/repositories/` — einzige Datenzugriffsschicht der UI (Workshop-Scope)
+- `lib/public-api/` — Schlüsselprüfung, Rate-Limit, öffentliche Werkstattinfo
+- `supabase/migrations/` — Schema, RLS, Seed-Funktion, Cron-Jobs
 
 ### Password recovery in production
 

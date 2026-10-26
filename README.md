@@ -1,6 +1,8 @@
 # WerkPlan
 
-Werkstattverwaltung mit Kalender, Auslastung, Aufträgen und einer Anfragen-Inbox für die öffentliche Buchungsseite. Der Mitarbeiterbereich erfordert Supabase Auth und eine serverseitige Freigabe; das Projekt ist keine offene, gemeinsam veränderbare Demo mehr.
+Werkstattverwaltung mit Kalender, Auslastung, Aufträgen und einer Anfragen-Inbox für die öffentliche Buchungsseite. Der Mitarbeiterbereich erfordert Supabase Auth und eine serverseitige Freigabe.
+
+**Öffentliche Demo:** WerkPlan und die Buchungsseite teilen sich eine Demo-Datenbank. Der gemeinsame Demo-Zugang `demo@example.com` ist in `WERKPLAN_STAFF_USER_IDS` freigegeben; alle Daten werden täglich zurückgesetzt (siehe [Demo-Reset](#demo-reset)). Der frühere, nicht öffentliche Stand ist als Tag `pre-demo-2026-10-26` bzw. Branch `real-project` erhalten, die damaligen Daten im Schema `archive_20261026`.
 
 ## Einrichtung
 
@@ -30,7 +32,9 @@ npm run build
 
 ## Demo-Reset
 
-Web-Reset und nächtlicher Cron sind deaktiviert: die alte Reset-Funktion würde auch eingegangene Buchungsanfragen löschen. `npm run db:seed` ist weiterhin ein bewusst auszuführendes, destruktives Entwicklungswerkzeug und darf nur gegen eine isolierte Testdatenbank laufen.
+Die Datenbank ist eine öffentliche Demo: `sql/demo_reset.sql` legt die Funktion `demo_admin.reset_werkplan_demo()` an und plant sie per `pg_cron` täglich um 02:00 UTC. Sie löscht alle Aufträge, Ersatzteile und Buchungsanfragen – auch von Besuchern eingegebene Daten – und erzeugt neue Beispieldaten relativ zum aktuellen Datum. Die Mechaniker bleiben erhalten. Die Datei wird manuell im Supabase-SQL-Editor ausgeführt und ist nicht Teil des Drizzle-Journals. Manuell zurücksetzen: `select * from demo_admin.reset_werkplan_demo();`
+
+Der Web-Reset (`/api/demo/reset`) bleibt deaktiviert. `npm run db:seed` ist weiterhin ein bewusst auszuführendes, destruktives Entwicklungswerkzeug.
 
 Weitere Details und die Reihenfolge der Umstellung stehen in [ARCHITECTURE.md](ARCHITECTURE.md).
 

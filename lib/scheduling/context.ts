@@ -77,6 +77,7 @@ export async function loadSchedulingContext(
         .orderBy(asc(bays.sortOrder)),
       db
         .select({
+          jobId: jobs.id,
           mechanicId: jobs.mechanicId,
           bayId: jobs.bayId,
           start: jobs.startsAt,

@@ -26,6 +26,7 @@ export type SchedulingContext = {
   bays: { id: string; bayType: BayType }[];
   /** Existing non-cancelled jobs: [start, blockedUntil) per resource. */
   busy: {
+    jobId?: string;
     mechanicId: string | null;
     bayId: string | null;
     start: Date;

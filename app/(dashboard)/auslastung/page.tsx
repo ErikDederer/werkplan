@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AuslastungView } from "@/components/auslastung/auslastung-view";
 import { listJobsInRange } from "@/lib/repositories/jobs";
 import { listMechanics } from "@/lib/repositories/mechanics";
+import { suggestMechanics } from "@/lib/repositories/scheduling";
 import { addDaysISO, mondayOf, todayISO } from "@/lib/domain/calendar";
 
 export const metadata: Metadata = {
@@ -23,7 +24,14 @@ export default async function AuslastungPage({
     listMechanics(),
   ]);
 
+  const suggestions = await suggestMechanics(jobs.filter((j) => !j.mechanicId));
+
   return (
-    <AuslastungView initialJobs={jobs} mechanics={mechanics} mondayISO={mondayISO} />
+    <AuslastungView
+      initialJobs={jobs}
+      mechanics={mechanics}
+      mondayISO={mondayISO}
+      suggestions={suggestions}
+    />
   );
 }

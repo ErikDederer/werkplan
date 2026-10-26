@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CalendarView } from "@/components/kalender/calendar-view";
 import { listJobsInRange } from "@/lib/repositories/jobs";
 import { listMechanics } from "@/lib/repositories/mechanics";
+import { getCalendarSlots } from "@/lib/repositories/workshops";
 import { addDaysISO, mondayOf, todayISO } from "@/lib/domain/calendar";
 
 export const metadata: Metadata = {
@@ -18,12 +19,18 @@ export default async function KalenderPage({
   const mondayISO = mondayOf(start || todayISO());
   const rangeEndExclusive = addDaysISO(mondayISO, 7);
 
-  const [jobs, mechanics] = await Promise.all([
+  const [jobs, mechanics, slots] = await Promise.all([
     listJobsInRange(mondayISO, rangeEndExclusive),
     listMechanics(),
+    getCalendarSlots(),
   ]);
 
   return (
-    <CalendarView initialJobs={jobs} mechanics={mechanics} mondayISO={mondayISO} />
+    <CalendarView
+      initialJobs={jobs}
+      mechanics={mechanics}
+      mondayISO={mondayISO}
+      slots={slots}
+    />
   );
 }

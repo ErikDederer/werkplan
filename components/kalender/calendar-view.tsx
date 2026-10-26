@@ -23,7 +23,6 @@ import {
   todayISO,
   weekdayDates,
 } from "@/lib/domain/calendar";
-import { SLOTS } from "@/lib/domain/slots";
 import { mechanicLoadsForDate } from "@/lib/domain/workload";
 import { assignMechanicAction, rescheduleJobAction } from "@/lib/actions/jobs";
 import type { JobWithParts, Mechanic } from "@/lib/repositories/types";
@@ -32,10 +31,13 @@ export function CalendarView({
   initialJobs,
   mechanics,
   mondayISO,
+  slots,
 }: {
   initialJobs: JobWithParts[];
   mechanics: Mechanic[];
   mondayISO: string;
+  /** Row labels from the workshop's opening hours. */
+  slots: string[];
 }) {
   const router = useRouter();
   const [jobs, setJobs] = useState(initialJobs);
@@ -105,7 +107,7 @@ export function CalendarView({
   function renderDayColumn(date: string) {
     return (
       <div key={date} className="min-w-0 flex-1">
-        {SLOTS.map((slot) => {
+        {slots.map((slot) => {
           const slotJobs = jobsFor(date, slot);
           return (
             <div key={slot} className="flex gap-1.5 border-b border-dashed py-0.5">

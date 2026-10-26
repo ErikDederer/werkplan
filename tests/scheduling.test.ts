@@ -209,3 +209,14 @@ describe('time helpers', () => {
     assert.deepEqual(slots.map((s) => s.startsAt.toISOString()), ['2026-10-25T07:00:00.000Z', '2026-10-25T07:30:00.000Z']);
   });
 });
+
+describe('slotGrid', () => {
+  test('covers all opening windows and leaves the lunch break out', async () => {
+    const { slotGrid } = await import('../lib/scheduling/grid');
+    const grid = slotGrid([...dayWindows(1), { weekday: 6, start: '08:00', end: '09:00' }], 30);
+    assert.equal(grid[0], '08:00');
+    assert.equal(grid.at(-1), '16:30');
+    assert.ok(!grid.includes('12:00') && !grid.includes('12:30'));
+    assert.equal(grid.length, 16);
+  });
+});

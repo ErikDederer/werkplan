@@ -1,25 +1,35 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
+  customType,
   date,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
+  smallint,
   text,
+  time,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
 
 /**
- * Aufträge (jobs) status pipeline, fixed set — driven by the calendar's
- * status stepper, not user-extensible.
+ * Typed mirror of the database schema for Drizzle queries. The source of
+ * truth is supabase/migrations/ — change the schema there first (applied
+ * with `npm run db:push`), then update this file to match. drizzle-kit is
+ * not used to generate or run migrations.
  */
+
 export const jobStatusEnum = pgEnum("job_status", [
   "angenommen",
   "wartet_auf_teile",
   "in_arbeit",
   "fertig",
   "abgeholt",
+  "storniert",
 ]);
 
 export const partStatusEnum = pgEnum("part_status", [
@@ -28,8 +38,108 @@ export const partStatusEnum = pgEnum("part_status", [
   "geliefert",
 ]);
 
+export const workshopPlanEnum = pgEnum("workshop_plan", [
+  "site_only",
+  "basic",
+  "pro",
+  "ai",
+]);
+
+export const memberRoleEnum = pgEnum("member_role", [
+  "owner",
+  "meister",
+  "mechanic",
+]);
+
+export const bayTypeEnum = pgEnum("bay_type", [
+  "hebebuehne",
+  "reifenmontage",
+  "achsvermessung",
+  "arbeitsplatz",
+]);
+
+// Generated column, never written by the app.
+const tstzrange = customType<{ data: string }>({
+  dataType: () => "tstzrange",
+});
+
+const createdAt = () =>
+  timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () =>
+  timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+
+// ---------------------------------------------------------------------------
+// Workshops
+// ---------------------------------------------------------------------------
+
+export const workshops = pgTable("workshops", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  legalName: text("legal_name"),
+  timezone: text("timezone").notNull().default("Europe/Berlin"),
+  phone: text("phone"),
+  email: text("email"),
+  street: text("street"),
+  postalCode: text("postal_code"),
+  city: text("city"),
+  websiteUrl: text("website_url"),
+  plan: workshopPlanEnum("plan").notNull().default("pro"),
+  bookingMode: text("booking_mode")
+    .$type<"instant" | "request">()
+    .notNull()
+    .default("instant"),
+  slotStepMinutes: integer("slot_step_minutes").notNull().default(30),
+  minLeadMinutes: integer("min_lead_minutes").notNull().default(240),
+  bookingHorizonDays: integer("booking_horizon_days").notNull().default(28),
+  siteApiKeyHash: text("site_api_key_hash").unique(),
+  settings: jsonb("settings").notNull().default(sql`'{}'::jsonb`),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const workshopFeatures = pgTable(
+  "workshop_features",
+  {
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    feature: text("feature").notNull(),
+    enabled: boolean("enabled").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.workshopId, t.feature] })]
+);
+
+export const workshopHours = pgTable("workshop_hours", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  weekday: smallint("weekday").notNull(), // ISO: 1 = Monday
+  openTime: time("open_time").notNull(),
+  closeTime: time("close_time").notNull(),
+});
+
+export const workshopClosures = pgTable("workshop_closures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  startsOn: date("starts_on", { mode: "string" }).notNull(),
+  endsOn: date("ends_on", { mode: "string" }).notNull(),
+  reason: text("reason"),
+});
+
+// ---------------------------------------------------------------------------
+// Resources
+// ---------------------------------------------------------------------------
+
 export const mechanics = pgTable("mechanics", {
   id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   initials: text("initials").notNull(),
   colorHex: text("color_hex").notNull(),
@@ -42,50 +152,262 @@ export const mechanics = pgTable("mechanics", {
     scale: 1,
     mode: "number",
   }).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true })
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const workshopMembers = pgTable(
+  "workshop_members",
+  {
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull(),
+    role: memberRoleEnum("role").notNull(),
+    mechanicId: uuid("mechanic_id").references(() => mechanics.id, {
+      onDelete: "set null",
+    }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.workshopId, t.userId] })]
+);
+
+export const mechanicShifts = pgTable("mechanic_shifts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  mechanicId: uuid("mechanic_id")
+    .notNull()
+    .references(() => mechanics.id, { onDelete: "cascade" }),
+  weekday: smallint("weekday").notNull(),
+  startTime: time("start_time").notNull(),
+  endTime: time("end_time").notNull(),
+});
+
+export const mechanicAbsences = pgTable("mechanic_absences", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  mechanicId: uuid("mechanic_id")
+    .notNull()
+    .references(() => mechanics.id, { onDelete: "cascade" }),
+  startsOn: date("starts_on", { mode: "string" }).notNull(),
+  endsOn: date("ends_on", { mode: "string" }).notNull(),
+  reason: text("reason")
+    .$type<"urlaub" | "krank" | "schulung" | "sonstiges">()
+    .notNull()
+    .default("urlaub"),
+  note: text("note"),
+});
+
+export const bays = pgTable("bays", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  bayType: bayTypeEnum("bay_type").notNull(),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+// ---------------------------------------------------------------------------
+// Service catalog
+// ---------------------------------------------------------------------------
+
+export const services = pgTable("services", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  slug: text("slug").notNull(),
+  nameDe: text("name_de").notNull(),
+  nameEn: text("name_en").notNull(),
+  descriptionDe: text("description_de"),
+  descriptionEn: text("description_en"),
+  category: text("category").notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+  bufferMinutes: integer("buffer_minutes").notNull().default(0),
+  priceMinCents: integer("price_min_cents").notNull(),
+  priceMaxCents: integer("price_max_cents"),
+  requiredBayType: bayTypeEnum("required_bay_type"),
+  requiredSkill: text("required_skill"),
+  onlineBookable: boolean("online_bookable").notNull().default(true),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+// ---------------------------------------------------------------------------
+// Customers, vehicles, consents
+// ---------------------------------------------------------------------------
+
+export const customers = pgTable("customers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  email: text("email"),
+  preferredLanguage: text("preferred_language").notNull().default("de"),
+  noShowCount: integer("no_show_count").notNull().default(0),
+  notes: text("notes"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const vehicles = pgTable("vehicles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").references(() => customers.id, {
+    onDelete: "set null",
+  }),
+  licensePlate: text("license_plate"),
+  vin: text("vin"),
+  hsn: text("hsn"),
+  tsn: text("tsn"),
+  make: text("make").notNull(),
+  model: text("model").notNull(),
+  modelYear: smallint("model_year"),
+  firstRegistration: date("first_registration", { mode: "string" }),
+  nextHuDate: date("next_hu_date", { mode: "string" }),
+  mileageKm: integer("mileage_km"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const communicationConsents = pgTable("communication_consents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "cascade" }),
+  channel: text("channel").$type<"email" | "sms" | "whatsapp">().notNull(),
+  purpose: text("purpose").$type<"transactional" | "marketing">().notNull(),
+  grantedAt: timestamp("granted_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  source: text("source")
+    .$type<"website" | "ai_chat" | "phone" | "werkplan" | "mobile">()
+    .notNull(),
+  consentVersion: text("consent_version").notNull(),
 });
+
+export const aiAuditLog = pgTable("ai_audit_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  conversationId: uuid("conversation_id"),
+  channel: text("channel")
+    .$type<"chat" | "phone" | "werkplan" | "mobile" | "system">()
+    .notNull(),
+  action: text("action").notNull(),
+  status: text("status")
+    .$type<"proposed" | "executed" | "rejected" | "failed">()
+    .notNull(),
+  model: text("model"),
+  input: jsonb("input"),
+  output: jsonb("output"),
+  actorUserId: uuid("actor_user_id"),
+  createdAt: createdAt(),
+});
+
+// ---------------------------------------------------------------------------
+// Jobs
+// ---------------------------------------------------------------------------
+
+export type JobSource = "manual" | "website" | "ai_chat" | "phone" | "mobile";
 
 export const jobs = pgTable("jobs", {
   id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").references(() => customers.id, {
+    onDelete: "set null",
+  }),
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id, {
+    onDelete: "set null",
+  }),
+  bayId: uuid("bay_id").references(() => bays.id, { onDelete: "set null" }),
 
+  // Denormalized snapshot of customer + vehicle at booking time.
   customerName: text("customer_name").notNull(),
   customerPhone: text("customer_phone").notNull(),
-
   vehicleMake: text("vehicle_make").notNull(),
   vehicleModel: text("vehicle_model").notNull(),
   licensePlate: text("license_plate").notNull(),
-  // KBA-Schlüsselnummer (Fahrzeugschein Feld 2.1/2.2). Optional — most
-  // jobs are entered without it, it just speeds up make/model entry.
+  // KBA-Schlüsselnummer (Fahrzeugschein Feld 2.1/2.2).
   vehicleHsn: text("vehicle_hsn"),
   vehicleTsn: text("vehicle_tsn"),
-  // Nullable: booking_requests always has it (booking site requires it),
-  // but a manually-created job might not.
   mileageKm: integer("mileage_km"),
 
-  // Same slugs as the booking site's lib/site-config.ts services.
+  // Slug of the (primary) catalog service; full list in job_services.
   serviceType: text("service_type").notNull(),
   serviceLabel: text("service_label").notNull(),
 
+  // starts_at is canonical. date/slot are workshop-local mirrors kept in
+  // sync by a trigger; writing date/slot alone also moves the job.
   date: date("date", { mode: "string" }).notNull(),
   slot: text("slot").notNull(), // "HH:MM", workshop-local time
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  // Trigger-maintained (starts_at + duration, + buffer for blocked_until):
+  // the placeholder only satisfies the insert type and is always
+  // overwritten by private.jobs_sync_schedule().
+  endsAt: timestamp("ends_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date(0)),
+  blockedUntil: timestamp("blocked_until", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date(0)),
+  timeRange: tstzrange("time_range").generatedAlwaysAs(
+    sql`tstzrange(starts_at, blocked_until, '[)')`
+  ),
   durationMinutes: integer("duration_minutes").notNull(),
+  bufferMinutes: integer("buffer_minutes").notNull().default(0),
 
   status: jobStatusEnum("status").notNull().default("angenommen"),
   mechanicId: uuid("mechanic_id").references(() => mechanics.id, {
     onDelete: "set null",
   }),
+  source: text("source").$type<JobSource>().notNull().default("manual"),
+  createdByAi: boolean("created_by_ai").notNull().default(false),
 
   notes: text("notes"),
 
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
+
+export const jobServices = pgTable(
+  "job_services",
+  {
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "restrict" }),
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    durationMinutes: integer("duration_minutes").notNull(),
+    priceMinCents: integer("price_min_cents").notNull(),
+    priceMaxCents: integer("price_max_cents"),
+    position: smallint("position").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.jobId, t.serviceId] })]
+);
 
 export const jobParts = pgTable("job_parts", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -95,33 +417,46 @@ export const jobParts = pgTable("job_parts", {
   name: text("name").notNull(),
   status: partStatusEnum("status").notNull().default("benoetigt"),
   etaDate: date("eta_date", { mode: "string" }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
+  createdAt: createdAt(),
 });
 
 /**
- * Shared contract with the public booking site (autowerkstatt-online-buchung,
- * see supabase/migrations/0001_booking_requests.sql there). Column names
- * are fixed by that contract — do not rename without updating both repos.
- * `status` is intentionally free text (no enum): WerkPlan owns the state
- * machine ("neu" -> accepted/declined) without requiring a shared migration.
+ * Requests that need a human decision: website bookings in 'request' mode,
+ * phone messages, AI handoffs. In 'instant' mode a website booking creates
+ * the job directly and this row is stored with status 'gebucht' + job_id.
  */
 export const bookingRequests = pgTable("booking_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  serviceId: uuid("service_id").references(() => services.id, {
+    onDelete: "set null",
+  }),
+  customerId: uuid("customer_id").references(() => customers.id, {
+    onDelete: "set null",
+  }),
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id, {
+    onDelete: "set null",
+  }),
+  jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
 
   customerName: text("customer_name").notNull(),
   phone: text("phone").notNull(),
-  email: text("email").notNull(),
+  email: text("email"),
+  preferredLanguage: text("preferred_language").notNull().default("de"),
 
   vehicleMake: text("vehicle_make").notNull(),
   vehicleModel: text("vehicle_model").notNull(),
   licensePlate: text("license_plate").notNull(),
-  mileageKm: integer("mileage_km").notNull(),
+  vehicleHsn: text("vehicle_hsn"),
+  vehicleTsn: text("vehicle_tsn"),
+  mileageKm: integer("mileage_km"),
 
   serviceType: text("service_type").notNull(),
   requestedDate: date("requested_date", { mode: "string" }).notNull(),
   requestedSlot: text("requested_slot").notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true }),
   durationMinutes: integer("duration_min").notNull(),
 
   note: text("note"),
@@ -129,7 +464,5 @@ export const bookingRequests = pgTable("booking_requests", {
   status: text("status").notNull().default("neu"),
   source: text("source").notNull().default("website"),
 
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
+  createdAt: createdAt(),
 });

@@ -16,4 +16,4 @@ END
 $security$;
 DROP POLICY IF EXISTS "Demo: allow anon select for realtime" ON public.booking_requests;
 DROP POLICY IF EXISTS "Mobile demo: anon update booking_requests" ON public.booking_requests;
--- The service_role privileges and the server's direct Postgres role are unchanged.
+-- The service_role privileges and the server's direct Postgres role are unchanged.;

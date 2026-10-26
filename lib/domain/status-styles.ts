@@ -17,6 +17,7 @@ export const JOB_STATUS_TONE: Record<JobStatus, StatusTone> = {
   in_arbeit: "neutral",
   fertig: "good",
   abgeholt: "good",
+  storniert: "neutral",
 };
 
 export const PART_STATUS_TONE: Record<PartStatus, StatusTone> = {

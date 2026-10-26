@@ -9,6 +9,7 @@ import {
 } from "@/lib/repositories/booking-requests";
 import type { Job } from "@/lib/repositories/types";
 import type { ActionResult } from "@/lib/actions/jobs";
+import { isOverlapError, OVERLAP_MESSAGE } from "@/lib/db/errors";
 
 function revalidateAfterInboxChange() {
   revalidatePath("/anfragen");
@@ -26,6 +27,7 @@ export async function acceptBookingRequestAction(
     revalidateAfterInboxChange();
     return { ok: true, data: job };
   } catch (err) {
+    if (isOverlapError(err)) return { ok: false, message: OVERLAP_MESSAGE };
     console.error("[acceptBookingRequestAction]", err);
     return { ok: false, message: "Anfrage konnte nicht angenommen werden." };
   }

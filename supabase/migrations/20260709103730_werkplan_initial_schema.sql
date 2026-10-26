@@ -1,6 +1,7 @@
-CREATE EXTENSION IF NOT EXISTS pgcrypto;--> statement-breakpoint
-CREATE TYPE "public"."job_status" AS ENUM('angenommen', 'wartet_auf_teile', 'in_arbeit', 'fertig', 'abgeholt');--> statement-breakpoint
-CREATE TYPE "public"."part_status" AS ENUM('benoetigt', 'bestellt', 'geliefert');--> statement-breakpoint
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE TYPE "public"."job_status" AS ENUM('angenommen', 'wartet_auf_teile', 'in_arbeit', 'fertig', 'abgeholt');
+CREATE TYPE "public"."part_status" AS ENUM('benoetigt', 'bestellt', 'geliefert');
+
 -- booking_requests is a shared contract with the public booking site
 -- (autowerkstatt-online-buchung, supabase/migrations/0001_booking_requests.sql).
 -- It may already exist in this Supabase project if that migration ran
@@ -23,14 +24,21 @@ CREATE TABLE IF NOT EXISTS "booking_requests" (
 	"source" text DEFAULT 'website' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
---> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "booking_requests_requested_date_idx" ON "booking_requests" ("requested_date");--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "booking_requests_status_idx" ON "booking_requests" ("status");--> statement-breakpoint
--- Browser/API roles have no access to booking data. Reads go through the
--- authenticated server data layer. Apply 0004 for the full shared-table lockdown.
-ALTER TABLE "booking_requests" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-DROP POLICY IF EXISTS "Demo: allow anon select for realtime" ON "booking_requests";--> statement-breakpoint
-REVOKE ALL PRIVILEGES ON TABLE "booking_requests" FROM PUBLIC, anon, authenticated;--> statement-breakpoint
+
+CREATE INDEX IF NOT EXISTS "booking_requests_requested_date_idx" ON "booking_requests" ("requested_date");
+CREATE INDEX IF NOT EXISTS "booking_requests_status_idx" ON "booking_requests" ("status");
+ALTER TABLE "booking_requests" ENABLE ROW LEVEL SECURITY;
+
+-- Demo has no auth: the anon key needs SELECT so the browser-side
+-- Supabase Realtime subscription in WerkPlan's inbox can receive
+-- postgres_changes events. Writes still go exclusively through the
+-- service-role key server-side (site's lib/actions/booking.ts) or
+-- through Drizzle's direct Postgres connection (bypasses RLS). A
+-- production version would scope this to authenticated workshop staff.
+DROP POLICY IF EXISTS "Demo: allow anon select for realtime" ON "booking_requests";
+CREATE POLICY "Demo: allow anon select for realtime" ON "booking_requests"
+	FOR SELECT TO anon USING (true);
+
 DO $$
 BEGIN
 	IF NOT EXISTS (
@@ -39,7 +47,8 @@ BEGIN
 	) THEN
 		ALTER PUBLICATION supabase_realtime ADD TABLE booking_requests;
 	END IF;
-END $$;--> statement-breakpoint
+END $$;
+
 CREATE TABLE "job_parts" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"job_id" uuid NOT NULL,
@@ -48,7 +57,7 @@ CREATE TABLE "job_parts" (
 	"eta_date" date,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
---> statement-breakpoint
+
 CREATE TABLE "jobs" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"customer_name" text NOT NULL,
@@ -67,7 +76,7 @@ CREATE TABLE "jobs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
---> statement-breakpoint
+
 CREATE TABLE "mechanics" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"name" text NOT NULL,
@@ -77,10 +86,10 @@ CREATE TABLE "mechanics" (
 	"daily_capacity_hours" numeric(4, 1) NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
---> statement-breakpoint
-ALTER TABLE "job_parts" ADD CONSTRAINT "job_parts_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "jobs" ADD CONSTRAINT "jobs_mechanic_id_mechanics_id_fk" FOREIGN KEY ("mechanic_id") REFERENCES "public"."mechanics"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "jobs_date_idx" ON "jobs" ("date");--> statement-breakpoint
-CREATE INDEX "jobs_status_idx" ON "jobs" ("status");--> statement-breakpoint
-CREATE INDEX "jobs_mechanic_id_idx" ON "jobs" ("mechanic_id");--> statement-breakpoint
+
+ALTER TABLE "job_parts" ADD CONSTRAINT "job_parts_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "jobs" ADD CONSTRAINT "jobs_mechanic_id_mechanics_id_fk" FOREIGN KEY ("mechanic_id") REFERENCES "public"."mechanics"("id") ON DELETE set null ON UPDATE no action;
+CREATE INDEX "jobs_date_idx" ON "jobs" ("date");
+CREATE INDEX "jobs_status_idx" ON "jobs" ("status");
+CREATE INDEX "jobs_mechanic_id_idx" ON "jobs" ("mechanic_id");
 CREATE INDEX "job_parts_job_id_idx" ON "job_parts" ("job_id");

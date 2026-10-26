@@ -24,3 +24,7 @@ export function getDb() {
   cached = drizzle(client, { schema });
   return cached;
 }
+
+export type Db = ReturnType<typeof getDb>;
+/** The handle passed to db.transaction() callbacks. */
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];

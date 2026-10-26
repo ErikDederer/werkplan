@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { getStaffScope } from "@/lib/db/staff-client";
-import { workshops, workshopFeatures } from "@/lib/db/schema";
+import { workshopHours, workshops, workshopFeatures } from "@/lib/db/schema";
+import { slotGrid } from "@/lib/scheduling/grid";
 import { resolveFeatures, type Feature } from "@/lib/domain/features";
 import type { Workshop } from "./types";
 
@@ -43,3 +44,18 @@ export const getCurrentFeatures = cache(async (): Promise<Set<Feature>> => {
     .where(eq(workshopFeatures.workshopId, workshopId));
   return resolveFeatures(workshop.plan, overrides);
 });
+
+/** Calendar row labels derived from the workshop's opening hours. */
+export async function getCalendarSlots(): Promise<string[]> {
+  const { db, workshopId } = await getStaffScope();
+  const workshop = await getCurrentWorkshop();
+  const hours = await db
+    .select()
+    .from(workshopHours)
+    .where(eq(workshopHours.workshopId, workshopId));
+  const grid = slotGrid(
+    hours.map((h) => ({ weekday: h.weekday, start: h.openTime, end: h.closeTime })),
+    workshop.slotStepMinutes
+  );
+  return grid.length ? grid : slotGrid([{ weekday: 1, start: "08:00", end: "17:00" }], 30);
+}

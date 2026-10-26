@@ -10,6 +10,7 @@ import {
 import type { Job } from "@/lib/repositories/types";
 import type { ActionResult } from "@/lib/actions/jobs";
 import { isOverlapError, OVERLAP_MESSAGE } from "@/lib/db/errors";
+import { SlotUnavailableError, UnknownServiceError } from "@/lib/scheduling/booking";
 
 function revalidateAfterInboxChange() {
   revalidatePath("/anfragen");
@@ -18,15 +19,24 @@ function revalidateAfterInboxChange() {
   revalidatePath("/auslastung");
 }
 
+/** Accepts at the requested time, or at `startsAt` (ISO) if staff picked an alternative. */
 export async function acceptBookingRequestAction(
-  requestId: string
+  requestId: string,
+  startsAt?: string
 ): Promise<ActionResult<Job>> {
   await requireStaff();
+  const at = startsAt ? new Date(startsAt) : undefined;
+  if (at && Number.isNaN(at.getTime())) {
+    return { ok: false, message: "Ungültiger Termin." };
+  }
   try {
-    const job = await acceptBookingRequest(requestId);
+    const job = await acceptBookingRequest(requestId, at);
     revalidateAfterInboxChange();
     return { ok: true, data: job };
   } catch (err) {
+    if (err instanceof SlotUnavailableError || err instanceof UnknownServiceError) {
+      return { ok: false, message: err.message };
+    }
     if (isOverlapError(err)) return { ok: false, message: OVERLAP_MESSAGE };
     console.error("[acceptBookingRequestAction]", err);
     return { ok: false, message: "Anfrage konnte nicht angenommen werden." };

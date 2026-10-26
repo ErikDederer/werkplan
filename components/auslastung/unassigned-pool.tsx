@@ -2,18 +2,17 @@
 
 import { Button } from "@/components/ui/button";
 import { formatDayLabel } from "@/lib/domain/calendar";
-import { pickLeastLoadedMechanic } from "@/lib/domain/workload";
 import type { JobWithParts, Mechanic } from "@/lib/repositories/types";
 
 export function UnassignedPool({
   unassignedJobs,
   mechanics,
-  weekJobs,
+  suggestions,
   onAssign,
 }: {
   unassignedJobs: JobWithParts[];
   mechanics: Mechanic[];
-  weekJobs: JobWithParts[];
+  suggestions: Record<string, string | null>;
   onAssign: (jobId: string, mechanicId: string) => void;
 }) {
   if (unassignedJobs.length === 0) {
@@ -38,7 +37,8 @@ export function UnassignedPool({
         </thead>
         <tbody>
           {unassignedJobs.map((job) => {
-            const suggestion = pickLeastLoadedMechanic(job, mechanics, weekJobs);
+            const suggestion =
+              mechanics.find((m) => m.id === suggestions[job.id]) ?? null;
             return (
               <tr key={job.id} className="border-t">
                 <td className="px-3 py-2 tabular-nums">
@@ -60,7 +60,7 @@ export function UnassignedPool({
                   >
                     {suggestion
                       ? `Zuweisen: ${suggestion.name.split(" ")[0]}`
-                      : "Kein Mechaniker qualifiziert"}
+                      : "Kein Mechaniker frei"}
                   </Button>
                 </td>
               </tr>

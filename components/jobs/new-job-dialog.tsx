@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus } from "lucide-react";
+import { CalendarClock, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,15 +28,28 @@ import {
 } from "@/components/ui/select";
 import { newJobSchema, type NewJobValues } from "@/lib/validations/job";
 import { createJobAction } from "@/lib/actions/jobs";
-import { SERVICES } from "@/lib/domain/services";
-import { SLOTS } from "@/lib/domain/slots";
-import { todayISO } from "@/lib/domain/calendar";
-import type { Mechanic } from "@/lib/repositories/types";
+import { getFreeSlotsAction } from "@/lib/actions/scheduling";
+import { formatDayLabel, todayISO } from "@/lib/domain/calendar";
+import type {
+  Mechanic,
+  Service,
+  SlotSuggestion,
+} from "@/lib/repositories/types";
 import { HsnTsnLookup } from "@/components/jobs/hsn-tsn-lookup";
 
-export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
+export function NewJobDialog({
+  mechanics,
+  services,
+}: {
+  mechanics: Mechanic[];
+  services: Service[];
+}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const [slots, setSlots] = useState<SlotSuggestion[]>([]);
+  const [nextSlot, setNextSlot] = useState<SlotSuggestion | null>(null);
+  const [slotError, setSlotError] = useState<string | null>(null);
+  const [loadingSlots, startLoadingSlots] = useTransition();
 
   const {
     register,
@@ -57,9 +70,9 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
       vehicleTsn: "",
       mileageKm: "",
       licensePlate: "",
-      serviceType: SERVICES[0].id,
+      serviceId: services[0]?.id ?? "",
       date: todayISO(),
-      slot: SLOTS[0],
+      startsAt: "",
       mechanicId: "",
       notes: "",
     },
@@ -67,6 +80,32 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
 
   const hsn = watch("vehicleHsn") ?? "";
   const tsn = watch("vehicleTsn") ?? "";
+  const serviceId = watch("serviceId");
+  const date = watch("date");
+  const startsAt = watch("startsAt");
+  const chosenSlot = slots.find((s) => s.startsAt === startsAt);
+  const freeMechanics = chosenSlot
+    ? mechanics.filter((m) => chosenSlot.mechanicIds.includes(m.id))
+    : [];
+
+  // Ask the slot engine whenever service or day changes while open.
+  useEffect(() => {
+    if (!open || !serviceId || !date) return;
+    startLoadingSlots(async () => {
+      const result = await getFreeSlotsAction(serviceId, date);
+      setValue("startsAt", "");
+      setValue("mechanicId", "");
+      if (result.ok) {
+        setSlots(result.data.slots);
+        setNextSlot(result.data.next);
+        setSlotError(null);
+      } else {
+        setSlots([]);
+        setNextSlot(null);
+        setSlotError(result.message);
+      }
+    });
+  }, [open, serviceId, date, setValue]);
 
   async function onSubmit(values: NewJobValues) {
     const result = await createJobAction(values);
@@ -187,27 +226,32 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
             <Label>Leistung</Label>
             <Controller
               control={control}
-              name="serviceType"
+              name="serviceId"
               render={({ field }) => (
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Leistung wählen">
                       {(value: string) => {
-                        const s = SERVICES.find((s) => s.id === value);
-                        return s ? `${s.label} · ${s.durationMinutes} Min.` : value;
+                        const s = services.find((s) => s.id === value);
+                        return s ? `${s.nameDe} · ${s.durationMinutes} Min.` : value;
                       }}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {SERVICES.map((s) => (
+                    {services.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
-                        {s.label} · {s.durationMinutes} Min.
+                        {s.nameDe} · {s.durationMinutes} Min.
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               )}
             />
+            {errors.serviceId && (
+              <p className="text-xs text-destructive">
+                {errors.serviceId.message}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -216,21 +260,39 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
               <Input id="date" type="date" {...register("date")} />
             </div>
             <div className="space-y-1.5">
-              <Label>Uhrzeit</Label>
+              <Label>Freier Termin</Label>
               <Controller
                 control={control}
-                name="slot"
+                name="startsAt"
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Uhrzeit">
-                        {(value: string) => `${value} Uhr`}
+                  <Select
+                    value={field.value}
+                    onValueChange={(v) => {
+                      field.onChange(v);
+                      setValue("mechanicId", "");
+                    }}
+                    disabled={loadingSlots || slots.length === 0}
+                  >
+                    <SelectTrigger className="w-full" aria-busy={loadingSlots}>
+                      <SelectValue
+                        placeholder={
+                          loadingSlots
+                            ? "Wird geprüft…"
+                            : slots.length
+                              ? "Uhrzeit wählen"
+                              : "Keine freien Termine"
+                        }
+                      >
+                        {(value: string) => {
+                          const s = slots.find((s) => s.startsAt === value);
+                          return s ? `${s.time} Uhr` : "";
+                        }}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      {SLOTS.map((s) => (
-                        <SelectItem key={s} value={s}>
-                          {s} Uhr
+                      {slots.map((s) => (
+                        <SelectItem key={s.startsAt} value={s.startsAt}>
+                          {s.time} Uhr · {s.mechanicIds.length} frei
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -240,6 +302,33 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
             </div>
           </div>
 
+          {!loadingSlots && slots.length === 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed px-3 py-2 text-sm">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <CalendarClock className="size-4" aria-hidden />
+                {slotError ??
+                  (nextSlot
+                    ? `Nächster freier Termin: ${formatDayLabel(nextSlot.date)}, ${nextSlot.time} Uhr`
+                    : "In den nächsten zwei Wochen ist nichts frei.")}
+              </span>
+              {nextSlot && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setValue("date", nextSlot.date)}
+                >
+                  Übernehmen
+                </Button>
+              )}
+            </div>
+          )}
+          {errors.startsAt && (
+            <p className="-mt-2 text-xs text-destructive">
+              {errors.startsAt.message}
+            </p>
+          )}
+
           <div className="space-y-1.5">
             <Label>Mechaniker</Label>
             <Controller
@@ -247,24 +336,23 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
               name="mechanicId"
               render={({ field }) => (
                 <Select
-                  value={field.value || "unassigned"}
-                  onValueChange={(v) =>
-                    field.onChange(v === "unassigned" ? "" : v)
-                  }
+                  value={field.value || "auto"}
+                  onValueChange={(v) => field.onChange(v === "auto" ? "" : v)}
+                  disabled={!chosenSlot}
                 >
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Nicht zugewiesen">
+                    <SelectValue placeholder="Automatisch zuweisen">
                       {(value: string) =>
                         mechanics.find((m) => m.id === value)?.name ??
-                        "Nicht zugewiesen"
+                        "Automatisch (geringste Auslastung)"
                       }
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="unassigned">
-                      Nicht zugewiesen
+                    <SelectItem value="auto">
+                      Automatisch (geringste Auslastung)
                     </SelectItem>
-                    {mechanics.map((m) => (
+                    {freeMechanics.map((m) => (
                       <SelectItem key={m.id} value={m.id}>
                         {m.name}
                       </SelectItem>
@@ -273,6 +361,9 @@ export function NewJobDialog({ mechanics }: { mechanics: Mechanic[] }) {
                 </Select>
               )}
             />
+            <p className="text-xs text-muted-foreground">
+              Hebebühne bzw. Arbeitsplatz wird passend zur Leistung reserviert.
+            </p>
           </div>
 
           <div className="space-y-1.5">

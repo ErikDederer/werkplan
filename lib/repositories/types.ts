@@ -105,6 +105,7 @@ export type BookingRequest = {
   mileageKm: number | null;
   serviceId: string | null;
   serviceType: string;
+  startsAt: string | null;
   requestedDate: string;
   requestedSlot: string;
   durationMinutes: number;
@@ -153,4 +154,45 @@ export type Workshop = {
   slotStepMinutes: number;
   minLeadMinutes: number;
   bookingHorizonDays: number;
+};
+
+export type BayType = "hebebuehne" | "reifenmontage" | "achsvermessung" | "arbeitsplatz";
+
+export type ServiceCategory =
+  | "wartung"
+  | "reifen"
+  | "bremsen"
+  | "pruefung"
+  | "klima"
+  | "diagnose"
+  | "motor"
+  | "fahrwerk"
+  | "elektrik"
+  | "karosserie";
+
+export type Service = {
+  id: string;
+  slug: string;
+  nameDe: string;
+  nameEn: string;
+  descriptionDe: string | null;
+  descriptionEn: string | null;
+  category: ServiceCategory;
+  durationMinutes: number;
+  bufferMinutes: number;
+  priceMinCents: number;
+  priceMaxCents: number | null;
+  requiredBayType: BayType | null;
+  requiredSkill: string | null;
+  onlineBookable: boolean;
+  active: boolean;
+  sortOrder: number;
+};
+
+/** A bookable start for staff UIs (serializable across the server-action boundary). */
+export type SlotSuggestion = {
+  date: string;
+  time: string;
+  startsAt: string;
+  mechanicIds: string[];
 };

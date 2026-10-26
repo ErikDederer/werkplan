@@ -1,7 +1,4 @@
 import { z } from "zod";
-import { SERVICES } from "@/lib/domain/services";
-
-const serviceIds = SERVICES.map((s) => s.id) as [string, ...string[]];
 
 export const newJobSchema = z.object({
   customerName: z.string().trim().min(2, "Bitte geben Sie den Namen ein."),
@@ -24,14 +21,12 @@ export const newJobSchema = z.object({
     .refine((v) => v === "" || /^\d+$/.test(v), "Bitte geben Sie eine gültige Zahl ein.")
     .optional()
     .or(z.literal("")),
-  serviceType: z.enum(serviceIds, {
-    message: "Bitte wählen Sie eine Leistung aus.",
-  }),
-  date: z.string().min(1, "Bitte wählen Sie ein Datum aus."),
-  slot: z
-    .string()
-    .regex(/^\d{2}:\d{2}$/, "Bitte geben Sie eine Uhrzeit an (HH:MM)."),
-  mechanicId: z.string().optional(),
+  serviceId: z.uuid({ message: "Bitte wählen Sie eine Leistung aus." }),
+  date: z.iso.date({ message: "Bitte wählen Sie ein Datum aus." }),
+  // ISO instant of the chosen free slot (from the slot engine).
+  startsAt: z.iso.datetime({ message: "Bitte wählen Sie einen freien Termin aus." }),
+  // "" = let the engine pick the least loaded qualified mechanic.
+  mechanicId: z.uuid().optional().or(z.literal("")),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
 });
 

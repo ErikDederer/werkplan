@@ -1,0 +1,115 @@
+# Architekturentscheidungen
+
+Kurzprotokoll der Entscheidungen für die AI- und Automatisierungsplattform
+(Autowerkstatt-Website, WerkPlan, WerkPlan Mobile). Neueste unten.
+
+---
+
+## 1. Ein Schema, eine Migrationsquelle: `werkplan/supabase/migrations`
+
+**Kontext.** Drei Repos teilen ein Supabase-Projekt. Bisher gab es Drizzle-Migrationen
+(WerkPlan), SQL-Dateien der Website und ein loses Policy-Skript der App; der
+drizzle-kit-Journal stimmte nicht mit der Datenbank überein.
+
+**Entscheidung.** Das Schema gehört WerkPlan. Änderungen nur als Datei in
+`supabase/migrations/`, angewendet mit `npm run db:push` (Supabase CLI). Die bereits
+angewendete Historie wurde 1:1 aus `supabase_migrations.schema_migrations` gespiegelt.
+Drizzle bleibt reiner Query-Builder; `lib/db/schema.ts` wird von Hand nachgezogen.
+Die Migrationsdateien der Website sind eingefroren.
+
+**Folge.** Keine manuellen Änderungen in der Produktion; ein Repo zeigt den Stand der DB.
+
+## 2. Mandantenfähigkeit über `workshop_id` + `workshop_members`
+
+Jede fachliche Tabelle hat `workshop_id`. Wer zu welcher Werkstatt gehört, steht in
+`workshop_members` (Rolle `owner`/`meister`/`mechanic`, optional `mechanic_id`). Die
+Env-Allowlist `WERKPLAN_STAFF_USER_IDS` entfällt. RLS-Hilfsfunktionen
+(`private.is_workshop_member`, `private.has_workshop_role`, `private.current_mechanic_id`)
+liegen in einem nicht exponierten Schema `private`.
+
+## 3. Zwei Zugriffspfade, eine Isolationsregel
+
+- **WerkPlan-Server** nutzt eine privilegierte Drizzle-Verbindung (umgeht RLS). Isolation
+  erzwingt `getStaffScope()`: jede Repository-Abfrage filtert nach der `workshopId` des
+  angemeldeten Mitglieds.
+- **Supabase-Client-Pfade** (Mobile-App, künftig Edge Functions im Nutzerkontext) laufen
+  als `authenticated` durch RLS. `anon` hat auf keine Tabelle Zugriff.
+- Mechaniker dürfen eigene Aufträge ändern (Status, Notiz, Teile); Verschieben/Zuweisen
+  verhindert der Trigger `jobs_a_guard_member_update` auch dann, wenn RLS das Update erlaubt.
+
+**Verworfen:** `SET LOCAL ROLE authenticated` + JWT-Claims pro Transaktion für die
+Server-Verbindung — sicherer, aber teurer am Pooler und invasiv; für später vorgemerkt.
+
+## 4. Doppelbuchungen schließt die Datenbank aus
+
+`jobs` hat `starts_at`/`ends_at`/`blocked_until` (inkl. Puffer) und eine generierte
+`time_range`. Exclusion-Constraints (`btree_gist`) verbieten überlappende Zeiträume je
+Mechaniker und je Arbeitsplatz (außer `storniert`). Damit sind Rennen zwischen Website,
+AI-Agent, Mobile und Meister ausgeschlossen, egal welcher Client schreibt.
+`date`/`slot` bleiben als lokale Spiegel (Trigger) für bestehende Leser.
+
+## 5. Slot-Engine als reine TypeScript-Funktion
+
+`lib/scheduling/engine.ts` berechnet freie Starts aus einem einmal geladenen Kontext
+(Öffnungszeiten, Schließtage, Schichten, Abwesenheiten, Qualifikationen, Arbeitsplatztypen,
+belegte Zeiträume, Vorlauf, Horizont). Rein und testbar (`npm test`), ohne DB.
+`bookAppointment()` prüft den Slot erneut und probiert die Optionen (Mechaniker × Platz) in
+Savepoints; verliert es gegen eine parallele Buchung (SQLSTATE 23P01), nimmt es die nächste
+Option, sonst `SlotUnavailableError` → der Kunde bekommt Alternativen.
+
+**Vereinfachungen.** Ein Auftrag passt in ein Öffnungszeitfenster (keine Pausenüberbrückung;
+längere Arbeiten plant der Meister manuell). Ein Mechaniker erledigt den ganzen Auftrag und
+braucht alle Qualifikationen. Bei kombinierten Leistungen wird der „stärkste“ Platztyp
+gewählt (Hebebühne > Achsmessstand > Reifenmontage > Arbeitsplatz).
+
+**Verworfen:** Slot-Berechnung als PL/pgSQL-Funktion — überall aufrufbar, aber schwer zu
+testen und weiterzuentwickeln.
+
+## 6. WerkPlan ist das Backend der Plattform
+
+Die Website hat keinen Datenbankzugang mehr. Sie ruft `GET /api/public/v1/workshop`,
+`GET /slots` und `POST /bookings` mit einem Website-Schlüssel pro Werkstatt auf
+(`Authorization: Bearer wp_live_…`, gespeichert nur als SHA-256). Der Schlüssel identifiziert
+den Mandanten. AI-Chat (Phase 2) und Telefonagent (Phase 6) nutzen dieselben Funktionen, damit
+alle Kanäle nach denselben Regeln buchen. Der Tarif „Nur Website“ nutzt dieses Backend ohne
+WerkPlan-Oberfläche.
+
+## 7. Rate-Limits in Postgres
+
+Serverless-Instanzen teilen keinen Speicher. `private.rate_limit_hit(bucket, window)` zählt
+atomar per Upsert (Fixed Window); Schlüssel = Werkstatt + Endnutzer-IP (von der Website nach
+Schlüsselprüfung weitergereicht). Täglich räumt ein pg_cron-Job auf.
+
+## 8. Tarife und Feature-Flags
+
+`workshops.plan` (`site_only | basic | pro | ai`) liefert Standard-Features
+(`lib/domain/features.ts`); `workshop_features` überschreibt pro Werkstatt in beide Richtungen.
+UI blendet aus, Server-Actions/APIs lehnen ab (`authenticateSite(request, feature)`).
+Werkstätten ohne `werkplan_dashboard` sehen statt des Dashboards einen Hinweis.
+
+## 9. Buchungsmodus pro Werkstatt
+
+`booking_mode = instant` bucht online sofort verbindlich (Mechaniker und Platz reserviert,
+Kanaldatensatz `booking_requests.status = 'gebucht'`). `request` legt nur eine Anfrage an,
+nachdem der Slot geprüft wurde; der Meister nimmt an (dann mit automatischer Zuweisung) oder
+lehnt ab. Die Demo-Werkstatt bucht sofort.
+
+## 10. Einwilligungen und Sprache am Kunden
+
+`communication_consents` speichert Kanal, Zweck (`transactional`/`marketing`), Zeitpunkt,
+Quelle und Textversion; Widerruf setzt `revoked_at`. `customers.preferred_language` steuert
+alle Folgekommunikation. Interne Daten bleiben deutsch.
+
+## 11. Ein Seed für Entwicklung und nächtlichen Reset
+
+`demo_admin.reset_werkplan_demo()` (SQL) erzeugt deterministisch (`setseed`) die Demo-Werkstatt
+relativ zu „heute“ und hält dabei dieselben Regeln ein wie die Engine (die Exclusion-Constraints
+weisen Überschneidungen ab). `npm run db:seed` und pg_cron (02:00 UTC) rufen dieselbe Funktion
+auf; Mechaniker behalten feste IDs, damit Mobile-Logins erhalten bleiben.
+
+## 12. Mobile nimmt Anfragen vorerst ohne Engine an
+
+Die App spricht direkt mit Supabase (RLS) und hat keinen Zugriff auf die TypeScript-Engine.
+Angenommene Anfragen landen unzugewiesen im Pool; die DB verhindert trotzdem Überschneidungen,
+sobald ein Mechaniker gesetzt wird. Mit der Mobile-API in Phase 4 (Befunde, Sprachnotizen)
+nimmt auch die App über WerkPlan an.

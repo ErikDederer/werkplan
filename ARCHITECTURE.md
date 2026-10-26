@@ -1,32 +1,95 @@
 # Architecture
 
-## Authorization boundary
+WerkPlan is the backend and admin UI of a three-part product for German car
+workshops: the public workshop website (`../autowerkstatt-online-buchung`),
+this dashboard, and the mechanics' app (`../werkplan-mobile`). All three use
+one Supabase Postgres project (eu-central-1). Decisions and their reasoning:
+[docs/decisions.md](docs/decisions.md).
 
-`lib/auth/session.ts` reads an HttpOnly access-token cookie and asks Supabase Auth to verify it with `getUser(token)`. Only non-anonymous users whose UUID is in the server-side `WERKPLAN_STAFF_USER_IDS` allowlist are accepted. No credentials or tokens are returned to client components. Missing configuration, missing/invalid/expired tokens, non-staff users and Auth outages fail closed.
+```
+Website (Next.js) ──Bearer site key──▶ WerkPlan /api/public/v1 ─┐
+                                                                ├─▶ Postgres (Supabase)
+WerkPlan UI (Server Components/Actions) ─▶ repositories ────────┤   RLS + exclusion constraints
+                                                                │
+WerkPlan Mobile (Expo) ──Supabase Auth JWT── RLS ───────────────┘
+```
 
-`lib/db/staff-client.ts` authorizes before obtaining the privileged Drizzle connection. Every query in `lib/repositories/` uses that boundary, covering both server rendering and directly invoked Server Actions. The dashboard layout checks separately for a predictable login redirect. There is no multi-tenant model: every approved staff member has access to this one workshop.
+## Data model
 
-Tokens are not refreshed. Login caps the cookie at one hour or the access-token expiration, whichever comes first. Logout removes the local cookie. A copied bearer token can remain valid until its Supabase expiration; remove the user from the allowlist for immediate application-level exclusion after the configuration change is deployed.
+Source of truth: [supabase/migrations](supabase/migrations), mirrored for
+typed queries in [lib/db/schema.ts](lib/db/schema.ts).
 
-## Database access
+- **Tenancy:** `workshops` (plan, booking mode, slot step, lead time,
+  horizon, hashed site key, settings JSON with FAQ/cancellation policy),
+  `workshop_members` (auth user → workshop, role, optional mechanic),
+  `workshop_features` (per-workshop overrides of plan features).
+- **Calendar:** `workshop_hours` (windows per ISO weekday, lunch = two
+  windows), `workshop_closures`.
+- **Resources:** `mechanics` (skills), `mechanic_shifts`,
+  `mechanic_absences`, `bays` (lift, tyre fitting, alignment, work station).
+- **Catalog:** `services` (DE/EN, category, duration, buffer, price range,
+  required bay type and skill, online bookable).
+- **Customers:** `customers` (preferred language, no-show count),
+  `vehicles` (plate, VIN, HSN/TSN, first registration, next HU, mileage),
+  `communication_consents`.
+- **Work:** `jobs` (starts_at/ends_at/blocked_until + generated time_range,
+  mechanic, bay, customer/vehicle links, source, created_by_ai),
+  `job_services`, `job_parts`, `booking_requests` (channel record: website,
+  phone, AI chat), `ai_audit_log`.
 
-The shared Supabase database has four protected tables: `booking_requests`, `jobs`, `job_parts`, `mechanics`. Migration `0004_server_only_access.sql` revokes all table privileges from PUBLIC, anon and authenticated and installs restrictive deny policies. These policies override older permissive mobile-demo policies. The booking site's server-side service_role insert and WerkPlan's privileged direct Postgres connection remain supported.
+Exclusion constraints on `jobs` reject overlapping time ranges per mechanic
+and per bay. `date`/`slot` are trigger-maintained workshop-local mirrors of
+`starts_at`; writing `date`/`slot` alone moves a job.
 
-RLS does not protect the privileged Drizzle connection from an unguarded server function. Keep runtime queries behind `getStaffDb()`; do not import the raw client into UI code or public actions.
+## Access
 
-The public booking site and WerkPlan share service IDs and booking columns. The companion booking-site migration applies the same idempotent lockdown to any of the four tables that exist. Existing data is not deleted or modified.
+- **Dashboard:** `lib/auth/session.ts` verifies the HttpOnly access-token
+  cookie with Supabase Auth, then loads the membership. Only `owner` and
+  `meister` get in; failures fail closed. `lib/db/staff-client.ts`
+  `getStaffScope()` returns the privileged Drizzle client plus the member's
+  `workshopId`; every repository filters by it (the connection bypasses
+  RLS, so this is the isolation boundary). Server Actions call
+  `requireStaff()` before validation.
+- **Mobile:** signs in with Supabase Auth and queries as `authenticated`;
+  RLS limits rows to the member's workshop, mechanics may only update their
+  own jobs, and a trigger blocks them from moving or reassigning jobs.
+- **Website:** no database credentials. It calls the public API with its
+  workshop's site key (`lib/public-api/auth.ts`), which identifies the
+  tenant and is checked against the plan's features.
+- **anon:** denied on every table.
 
-## Inbox and resets
+## Scheduling
 
-`InboxProvider` refreshes server-rendered data every 15 seconds while visible and on window focus. No browser Supabase client or public Realtime subscription remains. Session expiration therefore blocks the next refresh as well as all subsequent mutations.
+- [lib/scheduling/engine.ts](lib/scheduling/engine.ts): pure function,
+  free starts for a set of requirements given a loaded context.
+- [lib/scheduling/context.ts](lib/scheduling/context.ts): loads that
+  context for a workshop and date range (explicit db + workshopId, so the
+  public API and future AI tools share it).
+- [lib/scheduling/booking.ts](lib/scheduling/booking.ts):
+  `bookAppointment()` re-validates, upserts customer/vehicle, records
+  consents and inserts the job, retrying the next mechanic/bay option in a
+  savepoint if a concurrent booking won the constraint.
+- Used by: new-job dialog (free times, auto or explicit mechanic), inbox
+  (is the wish still free? alternatives; accept auto-assigns), workload
+  (one-click assign suggestion), public API.
 
-Both HTTP methods on `/api/demo/reset` return 410, the reset action does nothing, and no cron is configured. The seed CLI is for isolated development databases only and is not called by runtime routes.
+## Public API (`app/api/public/v1`)
 
-## Deployment sequence
+| Route | Purpose |
+| --- | --- |
+| `GET /workshop` | contact, opening hours, upcoming closures, bookable catalog, FAQ, booking rules |
+| `GET /slots?services=…&from=…&to=…` | free start times only |
+| `POST /bookings` | instant booking or request; `409` with three alternatives if taken |
 
-1. Apply the idempotent shared-table lockdown to close direct API access. This disables the old unauthenticated mobile demo and browser Realtime; those clients must not be given new public table grants.
-2. Configure Auth and the staff allowlist, then deploy this guarded application. Until that deployment succeeds, the old public dashboard still exposes data through its privileged server connection even though direct API access is closed. Deploying with an empty allowlist safely blocks all dashboard access until staff setup is complete.
-3. Verify logged-out page and action requests are denied, allowed staff can manage the inbox, and a booking-site submission still succeeds. Keep public registration disabled and use provider login rate limits.
-4. Remove or protect old deployment URLs containing the previous public dashboard; replacing the production alias alone may leave historical previews reachable.
+Rate limits are shared across instances via `private.rate_limit_hit` in
+Postgres (workshop + end-user IP).
 
-The existing project originally applied migrations through SQL/MCP, not Drizzle's journal. Reconcile tracking before running all historical Drizzle migrations. Do not restore an old migration that grants public SELECT on booking data.
+## Demo data and reset
+
+`demo_admin.reset_werkplan_demo()` seeds "Autowerkstatt Nord" (18 services,
+5 mechanics with shifts and absences, 6 bays, 24 customers with 30
+vehicles, ~140 jobs around today, 3 open requests) deterministically and
+within the scheduling rules. `npm run db:seed` and the nightly pg_cron job
+(02:00 UTC) call the same function. Mechanic ids are fixed so mobile logins
+survive resets. The pre-demo data is preserved in schema `archive_20261026`
+(not exposed) and git tag `pre-demo-2026-10-26`.

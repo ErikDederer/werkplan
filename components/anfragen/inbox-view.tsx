@@ -82,10 +82,12 @@ export function InboxView({
                   <dt className="text-muted-foreground">Kennzeichen</dt>
                   <dd className="font-medium">{r.licensePlate}</dd>
                 </div>
-                <div className="flex justify-between">
-                  <dt className="text-muted-foreground">Kilometerstand</dt>
-                  <dd>{r.mileageKm.toLocaleString("de-DE")} km</dd>
-                </div>
+                {r.mileageKm !== null && (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Kilometerstand</dt>
+                    <dd>{r.mileageKm.toLocaleString("de-DE")} km</dd>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Wunschtermin</dt>
                   <dd>

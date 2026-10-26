@@ -1,6 +1,6 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
-import { getStaffDb } from "@/lib/db/staff-client";
+import { and, asc, count, eq } from "drizzle-orm";
+import { getStaffScope } from "@/lib/db/staff-client";
 import { bookingRequests, jobs } from "@/lib/db/schema";
 import { createJob } from "./jobs";
 import type { BookingRequest, Job } from "./types";
@@ -14,10 +14,12 @@ function toBookingRequest(
     customerName: row.customerName,
     phone: row.phone,
     email: row.email,
+    preferredLanguage: row.preferredLanguage,
     vehicleMake: row.vehicleMake,
     vehicleModel: row.vehicleModel,
     licensePlate: row.licensePlate,
     mileageKm: row.mileageKm,
+    serviceId: row.serviceId,
     serviceType: row.serviceType,
     requestedDate: row.requestedDate,
     requestedSlot: row.requestedSlot,
@@ -32,22 +34,37 @@ function toBookingRequest(
 export async function listPendingBookingRequests(): Promise<
   BookingRequest[]
 > {
-  const rows = await (await getStaffDb())
+  const { db, workshopId } = await getStaffScope();
+  const rows = await db
     .select()
     .from(bookingRequests)
-    .where(eq(bookingRequests.status, "neu"))
+    .where(
+      and(
+        eq(bookingRequests.workshopId, workshopId),
+        eq(bookingRequests.status, "neu")
+      )
+    )
     .orderBy(asc(bookingRequests.createdAt));
   return rows.map(toBookingRequest);
 }
 
 export async function countPendingBookingRequests(): Promise<number> {
-  const rows = await listPendingBookingRequests();
-  return rows.length;
+  const { db, workshopId } = await getStaffScope();
+  const [row] = await db
+    .select({ n: count() })
+    .from(bookingRequests)
+    .where(
+      and(
+        eq(bookingRequests.workshopId, workshopId),
+        eq(bookingRequests.status, "neu")
+      )
+    );
+  return row?.n ?? 0;
 }
 
 /**
  * True if every mechanic already has a job at this exact date/slot — a
- * simple exact-match conflict hint for the demo, not full interval overlap.
+ * simple exact-match conflict hint, not full interval overlap.
  */
 export async function hasSlotConflict(
   date: string,
@@ -57,10 +74,17 @@ export async function hasSlotConflict(
   const mechanicsList = await listMechanics();
   if (mechanicsList.length === 0) return false;
 
-  const rows = await (await getStaffDb())
+  const { db, workshopId } = await getStaffScope();
+  const rows = await db
     .select({ mechanicId: jobs.mechanicId })
     .from(jobs)
-    .where(and(eq(jobs.date, date), eq(jobs.slot, slot)));
+    .where(
+      and(
+        eq(jobs.workshopId, workshopId),
+        eq(jobs.date, date),
+        eq(jobs.slot, slot)
+      )
+    );
 
   const busyThisSlot = new Set(
     rows.filter((r) => r.mechanicId).map((r) => r.mechanicId as string)
@@ -69,22 +93,37 @@ export async function hasSlotConflict(
   return mechanicsList.every((m) => busyThisSlot.has(m.id));
 }
 
+async function getPendingRequest(id: string) {
+  const { db, workshopId } = await getStaffScope();
+  const [request] = await db
+    .select()
+    .from(bookingRequests)
+    .where(
+      and(
+        eq(bookingRequests.id, id),
+        eq(bookingRequests.workshopId, workshopId)
+      )
+    );
+  if (!request) throw new Error("Anfrage nicht gefunden.");
+  return request;
+}
+
 export async function acceptBookingRequest(
   id: string,
   mechanicId?: string | null
 ): Promise<Job> {
-  const [request] = await (await getStaffDb())
-    .select()
-    .from(bookingRequests)
-    .where(eq(bookingRequests.id, id));
-  if (!request) throw new Error("Anfrage nicht gefunden.");
+  const request = await getPendingRequest(id);
 
   const job = await createJob({
+    customerId: request.customerId,
+    vehicleId: request.vehicleId,
     customerName: request.customerName,
     customerPhone: request.phone,
     vehicleMake: request.vehicleMake,
     vehicleModel: request.vehicleModel,
     licensePlate: request.licensePlate,
+    vehicleHsn: request.vehicleHsn,
+    vehicleTsn: request.vehicleTsn,
     mileageKm: request.mileageKm,
     serviceType: request.serviceType,
     serviceLabel: serviceLabelFor(request.serviceType),
@@ -92,20 +131,24 @@ export async function acceptBookingRequest(
     slot: request.requestedSlot,
     durationMinutes: request.durationMinutes,
     mechanicId: mechanicId ?? null,
+    source: request.source === "phone" ? "phone" : "website",
     notes: request.note,
   });
 
-  await (await getStaffDb())
+  const { db } = await getStaffScope();
+  await db
     .update(bookingRequests)
-    .set({ status: "angenommen" })
-    .where(eq(bookingRequests.id, id));
+    .set({ status: "angenommen", jobId: job.id })
+    .where(eq(bookingRequests.id, request.id));
 
   return job;
 }
 
 export async function declineBookingRequest(id: string): Promise<void> {
-  await (await getStaffDb())
+  const request = await getPendingRequest(id);
+  const { db } = await getStaffScope();
+  await db
     .update(bookingRequests)
     .set({ status: "abgelehnt" })
-    .where(eq(bookingRequests.id, id));
+    .where(eq(bookingRequests.id, request.id));
 }

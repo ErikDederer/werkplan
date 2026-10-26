@@ -1,10 +1,17 @@
+import type { JobSource } from "@/lib/db/schema";
+import type { Plan } from "@/lib/domain/features";
+
+export type { JobSource };
+
 export type JobStatus =
   | "angenommen"
   | "wartet_auf_teile"
   | "in_arbeit"
   | "fertig"
-  | "abgeholt";
+  | "abgeholt"
+  | "storniert";
 
+/** The status stepper's pipeline; "storniert" is a terminal side state, not a step. */
 export const JOB_STATUS_ORDER: JobStatus[] = [
   "angenommen",
   "wartet_auf_teile",
@@ -19,6 +26,7 @@ export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
   in_arbeit: "In Arbeit",
   fertig: "Fertig",
   abgeholt: "Abgeholt",
+  storniert: "Storniert",
 };
 
 export type PartStatus = "benoetigt" | "bestellt" | "geliefert";
@@ -67,8 +75,15 @@ export type Job = {
   date: string; // YYYY-MM-DD
   slot: string; // HH:MM
   durationMinutes: number;
+  startsAt: string; // ISO instant; date/slot are its workshop-local mirror
+  endsAt: string;
   status: JobStatus;
   mechanicId: string | null;
+  bayId: string | null;
+  customerId: string | null;
+  vehicleId: string | null;
+  source: JobSource;
+  createdByAi: boolean;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -76,17 +91,19 @@ export type Job = {
 
 export type JobWithParts = Job & { parts: JobPart[] };
 
-export type BookingRequestStatus = "neu" | "angenommen" | "abgelehnt";
+export type BookingRequestStatus = "neu" | "angenommen" | "abgelehnt" | "gebucht";
 
 export type BookingRequest = {
   id: string;
   customerName: string;
   phone: string;
-  email: string;
+  email: string | null;
+  preferredLanguage: string;
   vehicleMake: string;
   vehicleModel: string;
   licensePlate: string;
-  mileageKm: number;
+  mileageKm: number | null;
+  serviceId: string | null;
   serviceType: string;
   requestedDate: string;
   requestedSlot: string;
@@ -112,5 +129,28 @@ export type NewJobInput = {
   slot: string;
   durationMinutes: number;
   mechanicId?: string | null;
+  bayId?: string | null;
+  customerId?: string | null;
+  vehicleId?: string | null;
+  bufferMinutes?: number;
+  source?: JobSource;
+  createdByAi?: boolean;
   notes?: string | null;
+};
+
+export type Workshop = {
+  id: string;
+  slug: string;
+  name: string;
+  timezone: string;
+  phone: string | null;
+  email: string | null;
+  street: string | null;
+  postalCode: string | null;
+  city: string | null;
+  plan: Plan;
+  bookingMode: "instant" | "request";
+  slotStepMinutes: number;
+  minLeadMinutes: number;
+  bookingHorizonDays: number;
 };

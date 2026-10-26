@@ -2,8 +2,8 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createAuthClient, SESSION_COOKIE } from "@/lib/auth/session";
-import { isAllowedStaff } from "@/lib/auth/policy";
+import { createAuthClient, loadMembership, SESSION_COOKIE } from "@/lib/auth/session";
+import { canUseDashboard } from "@/lib/auth/policy";
 
 export async function signIn(_state: { error: string }, formData: FormData) {
   const email = formData.get("email");
@@ -12,7 +12,7 @@ export async function signIn(_state: { error: string }, formData: FormData) {
   if (typeof email !== "string" || typeof password !== "string" || email.length > 254 || password.length > 1024 || !password) return failure;
   try {
     const { data, error } = await createAuthClient().auth.signInWithPassword({ email: email.trim(), password });
-    if (error || !data.session || !isAllowedStaff(data.user, process.env.WERKPLAN_STAFF_USER_IDS)) return failure;
+    if (error || !data.session || !canUseDashboard(data.user, await loadMembership(data.user.id))) return failure;
     const remaining = Math.min(3600, (data.session.expires_at ?? 0) - Math.floor(Date.now() / 1000));
     if (remaining <= 0) return failure;
     (await cookies()).set(SESSION_COOKIE, data.session.access_token, {

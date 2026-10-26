@@ -1,6 +1,6 @@
 import "server-only";
-import { and, eq, gte, inArray, lt, ne } from "drizzle-orm";
-import { getStaffDb } from "@/lib/db/staff-client";
+import { and, eq, gte, inArray, lt, notInArray } from "drizzle-orm";
+import { getStaffScope } from "@/lib/db/staff-client";
 import { jobs, mechanics } from "@/lib/db/schema";
 import type { Mechanic } from "./types";
 
@@ -15,22 +15,37 @@ function toMechanic(row: typeof mechanics.$inferSelect): Mechanic {
   };
 }
 
+// Picked-up and cancelled jobs don't consume remaining capacity.
+const NOT_OCCUPYING = ["abgeholt", "storniert"] as const;
+
 export async function listMechanics(): Promise<Mechanic[]> {
-  const rows = await (await getStaffDb()).select().from(mechanics).orderBy(mechanics.name);
+  const { db, workshopId } = await getStaffScope();
+  const rows = await db
+    .select()
+    .from(mechanics)
+    .where(and(eq(mechanics.workshopId, workshopId), eq(mechanics.active, true)))
+    .orderBy(mechanics.name);
   return rows.map(toMechanic);
 }
 
-/** Booked hours per mechanic for a single date, excluding cancelled/void statuses (none exist yet, all statuses count). */
+/** Booked hours per mechanic for a single date. */
 export async function getBookedHoursByMechanicForDate(
   date: string
 ): Promise<Map<string, number>> {
-  const rows = await (await getStaffDb())
+  const { db, workshopId } = await getStaffScope();
+  const rows = await db
     .select({
       mechanicId: jobs.mechanicId,
       durationMinutes: jobs.durationMinutes,
     })
     .from(jobs)
-    .where(and(eq(jobs.date, date), ne(jobs.status, "abgeholt")));
+    .where(
+      and(
+        eq(jobs.workshopId, workshopId),
+        eq(jobs.date, date),
+        notInArray(jobs.status, [...NOT_OCCUPYING])
+      )
+    );
 
   const map = new Map<string, number>();
   for (const row of rows) {
@@ -48,7 +63,8 @@ export async function getBookedHoursByMechanicForRange(
   startDate: string,
   endDateExclusive: string
 ): Promise<Map<string, number>> {
-  const rows = await (await getStaffDb())
+  const { db, workshopId } = await getStaffScope();
+  const rows = await db
     .select({
       mechanicId: jobs.mechanicId,
       date: jobs.date,
@@ -57,9 +73,10 @@ export async function getBookedHoursByMechanicForRange(
     .from(jobs)
     .where(
       and(
+        eq(jobs.workshopId, workshopId),
         gte(jobs.date, startDate),
         lt(jobs.date, endDateExclusive),
-        ne(jobs.status, "abgeholt")
+        notInArray(jobs.status, [...NOT_OCCUPYING])
       )
     );
 
@@ -74,9 +91,10 @@ export async function getBookedHoursByMechanicForRange(
 
 export async function getMechanicsByIds(ids: string[]): Promise<Mechanic[]> {
   if (ids.length === 0) return [];
-  const rows = await (await getStaffDb())
+  const { db, workshopId } = await getStaffScope();
+  const rows = await db
     .select()
     .from(mechanics)
-    .where(inArray(mechanics.id, ids));
+    .where(and(eq(mechanics.workshopId, workshopId), inArray(mechanics.id, ids)));
   return rows.map(toMechanic);
 }

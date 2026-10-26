@@ -46,3 +46,25 @@ export async function getServiceLabels(): Promise<Record<string, string>> {
   const all = await listServices({ includeInactive: true });
   return Object.fromEntries(all.map((s) => [s.slug, s.nameDe]));
 }
+
+export type ServiceInput = Omit<Service, "id" | "slug" | "sortOrder">;
+
+export async function createService(input: ServiceInput, slug: string): Promise<Service> {
+  const { db, workshopId } = await getStaffScope();
+  const [row] = await db
+    .insert(services)
+    .values({ ...input, workshopId, slug, sortOrder: 1000 })
+    .returning();
+  return toService(row);
+}
+
+export async function updateService(id: string, input: ServiceInput): Promise<Service> {
+  const { db, workshopId } = await getStaffScope();
+  const [row] = await db
+    .update(services)
+    .set(input)
+    .where(and(eq(services.id, id), eq(services.workshopId, workshopId)))
+    .returning();
+  if (!row) throw new Error("Leistung nicht gefunden.");
+  return toService(row);
+}

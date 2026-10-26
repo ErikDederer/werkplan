@@ -4,11 +4,17 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { Topbar } from "@/components/layout/topbar";
 import { Footer } from "@/components/layout/footer";
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  workshopName,
+}: {
+  children: ReactNode;
+  workshopName: string;
+}) {
   return (
     <div className="flex flex-1">
       <div className="sticky top-0 hidden h-screen lg:block">
-        <SidebarNav />
+        <SidebarNav workshopName={workshopName} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />

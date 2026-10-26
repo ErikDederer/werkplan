@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { InboxProvider } from "@/lib/inbox-context";
 import { countPendingBookingRequests } from "@/lib/repositories/booking-requests";
-import { getCurrentFeatures } from "@/lib/repositories/workshops";
+import { getCurrentFeatures, getCurrentWorkshop } from "@/lib/repositories/workshops";
 
 // Staff-only data: render per request and authorize again at the data layer.
 export const dynamic = "force-dynamic";
@@ -27,11 +27,14 @@ export default async function DashboardLayout({
       </main>
     );
   }
-  const pendingCount = await countPendingBookingRequests();
+  const [pendingCount, workshop] = await Promise.all([
+    countPendingBookingRequests(),
+    getCurrentWorkshop(),
+  ]);
 
   return (
     <InboxProvider initialPendingCount={pendingCount}>
-      <AppShell>{children}</AppShell>
+      <AppShell workshopName={workshop.name}>{children}</AppShell>
     </InboxProvider>
   );
 }

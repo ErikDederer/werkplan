@@ -11,6 +11,18 @@ Entscheidungen: [docs/decisions.md](docs/decisions.md).
 Nacht um 02:00 UTC zurückgesetzt wird. Der Demo-Zugang `demo@example.com` ist
 Inhaber der Demo-Werkstatt „Autowerkstatt Nord“.
 
+Demo-Zugänge für Web und Mobile-App (Passwort jeweils `demo1234`; sie sehen nur
+die Demo-Werkstatt):
+
+| Rolle | E-Mail |
+| --- | --- |
+| Meister (Web + App) | `meister.demo@example.com` |
+| Mechaniker (App) | `markus.fischer.demo@example.com` |
+| Mechaniker (App) | `sabine.krueger.demo@example.com` |
+| Mechaniker (App) | `jonas.wittmann.demo@example.com` |
+| Mechaniker (App) | `deniz.aydin.demo@example.com` |
+| Mechaniker (App) | `tim.brandes.demo@example.com` |
+
 ## Einrichtung
 
 1. `npm ci`, dann `.env.example` nach `.env.local` kopieren und ausfüllen

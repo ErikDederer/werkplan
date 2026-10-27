@@ -17,7 +17,7 @@ if (!url || !serviceKey) {
 }
 
 const WORKSHOP_ID = "11111111-1111-4111-8111-111111111111";
-const PASSWORD = "WerkPlanDemo2026";
+const PASSWORD = "demo1234";
 
 // Mechanic ids are fixed by demo_admin.reset_werkplan_demo().
 const USERS = [

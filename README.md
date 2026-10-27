@@ -46,6 +46,10 @@ die Demo-Werkstatt):
 | `SUPABASE_DB_URL_MIGRATE` | `db:push`, `db:seed`, Skripte | Direktverbindung, Port 5432 |
 | `SUPABASE_AUTH_URL` | Mitarbeiter-Login | `https://<ref>.supabase.co` |
 | `SUPABASE_AUTH_PUBLISHABLE_KEY` | Mitarbeiter-Login | Publishable/Anon-Key, nie Service-Role |
+| `ANTHROPIC_API_KEY` | KI-Assistent | ohne Schlüssel antwortet ein ehrliches Offline-Modell |
+| `ANTHROPIC_MODEL` | KI-Assistent | Standard `claude-sonnet-5-5` |
+| `AI_EFFORT` | KI-Assistent | `low` \| `medium` \| `high`, Standard `medium` |
+| `AI_DAILY_MESSAGE_LIMIT` | Kostenbremse | Nachrichten pro Werkstatt und Tag, Standard 1500 |
 
 Zugriff auf das Dashboard erhält, wer in `workshop_members` als `owner` oder
 `meister` eingetragen ist. Keine öffentliche Registrierung. Geheimnisse liegen
@@ -58,6 +62,9 @@ nur in Server-Umgebungsvariablen; kein Schlüssel hat ein `NEXT_PUBLIC_`-Präfix
   Auth-Policy, Formatierung, Feature-Flags)
 - `npm run test:int` — Integrationstest gegen die Demo-Datenbank: vier
   parallele Buchungen desselben Slots → genau eine gewinnt (räumt auf)
+- `npm run eval:chat` — Sprach- und Grenz-Szenarien des KI-Assistenten gegen das
+  echte Modell (de, tr, ru, uk, pl, ar, Sprachwechsel, Sicherheitsfall;
+  braucht `ANTHROPIC_API_KEY`, schreibt nichts, kostet wenige Cent)
 - `npm run db:push` — Migrationen anwenden
 - `npm run db:seed` — Demo-Daten neu erzeugen (destruktiv für die Demo-Werkstatt)
 
@@ -83,12 +90,35 @@ nur in Server-Umgebungsvariablen; kein Schlüssel hat ein `NEXT_PUBLIC_`-Präfix
 8. **Mobile-App** (Expo Go): als Mechaniker anmelden → „Mein Tag“; Verschieben
    ist nur dem Meister erlaubt.
 
+## Demo Phase 2: KI-Assistent (3 Minuten)
+
+1. **Website** → Button „Termin per Chat“. Hinweis lesen: der Assistent sagt
+   von sich aus, dass er eine KI ist, und zeigt die Datenschutzinfo.
+2. Auf Türkisch schreiben: „Merhaba, klimam soğutmuyor, ne kadar tutar?“ →
+   Antwort auf Türkisch mit Klimaservice, Dauer und Preisrahmen aus dem
+   Katalog und dem Hinweis, dass der genaue Preis erst nach der Prüfung
+   feststeht.
+3. Freie Termine erscheinen als Buttons (in der Sprache des Kunden
+   formatiert); einen antippen, Fahrzeug, Name und Telefon angeben,
+   bestätigen → Buchungskarte „Termin gebucht“.
+4. **WerkPlan Kalender**: Auftrag mit „KI“-Kennzeichen. Im Auftrag →
+   „Vom KI-Assistenten gebucht“: deutsche Zusammenfassung, Sprache Türkisch,
+   Originalverlauf.
+5. Auf Arabisch nach einer Garantie fragen („هل تضمنون…“) → keine Garantie,
+   Verweis auf die Diagnose; Verlauf rechts-nach-links.
+6. „Ich möchte mit einem Menschen sprechen“ → Assistent fragt nach der
+   Telefonnummer und übergibt; in WerkPlan unter **Anfragen →
+   Rückrufwünsche aus dem KI-Chat** mit Grund, Zusammenfassung und
+   „Erledigt“.
+
 ## Struktur
 
 - `app/(dashboard)/` — Kalender, Auslastung, Aufträge, Anfragen, Kunden,
   Leistungen, Ressourcen
 - `app/api/public/v1/` — Buchungs-API für die Website
 - `lib/scheduling/` — Slot-Engine, Kontext-Loader, Buchungsservice, Zeitzonen
+- `lib/ai/` — KI-Assistent: Modellzugang, Werkzeuge, Prompt, Gesprächsablauf,
+  Audit, Spracherkennung (siehe [docs/languages.md](docs/languages.md))
 - `lib/repositories/` — einzige Datenzugriffsschicht der UI (Workshop-Scope)
 - `lib/public-api/` — Schlüsselprüfung, Rate-Limit, öffentliche Werkstattinfo
 - `supabase/migrations/` — Schema, RLS, Seed-Funktion, Cron-Jobs

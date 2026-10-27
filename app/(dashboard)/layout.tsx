@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { InboxProvider } from "@/lib/inbox-context";
 import { countPendingBookingRequests } from "@/lib/repositories/booking-requests";
 import { getCurrentFeatures, getCurrentWorkshop } from "@/lib/repositories/workshops";
+import { countOpenHandoffs } from "@/lib/repositories/conversations";
 
 // Staff-only data: render per request and authorize again at the data layer.
 export const dynamic = "force-dynamic";
@@ -27,10 +28,12 @@ export default async function DashboardLayout({
       </main>
     );
   }
-  const [pendingCount, workshop] = await Promise.all([
+  const [requestCount, handoffCount, workshop] = await Promise.all([
     countPendingBookingRequests(),
+    countOpenHandoffs(),
     getCurrentWorkshop(),
   ]);
+  const pendingCount = requestCount + handoffCount;
 
   return (
     <InboxProvider initialPendingCount={pendingCount}>

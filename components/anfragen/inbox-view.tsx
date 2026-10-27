@@ -66,7 +66,8 @@ export function InboxView({
           <Inbox className="size-8 text-muted-foreground" />
           <p className="font-medium">Keine neuen Anfragen</p>
           <p className="text-sm text-muted-foreground">
-            Neue Online-Buchungen von der Terminseite erscheinen hier live.
+            Telefonanfragen und Website-Anfragen (im Anfrage-Modus) erscheinen hier.
+            Sofortbuchungen stehen direkt im Kalender.
           </p>
         </div>
       ) : (

@@ -52,6 +52,8 @@ export type PublicBookingResult = {
   startsAt: string;
   endsAt: string;
   services: { nameDe: string; nameEn: string }[];
+  /** Server-side only (AI tools link the conversation); stripped from API responses. */
+  internal?: { jobId: string; customerId: string };
 };
 
 /**
@@ -152,7 +154,11 @@ export async function createPublicBooking(
         vehicleId: booked.vehicleId,
       })
       .returning({ id: bookingRequests.id });
-    return { ...result(row.id, "booked"), endsAt: booked.endsAt.toISOString() };
+    return {
+      ...result(row.id, "booked"),
+      endsAt: booked.endsAt.toISOString(),
+      internal: { jobId: booked.jobId, customerId: booked.customerId },
+    };
   } catch (err) {
     if (err instanceof SlotUnavailableError) throw await slotTaken(db, workshop, input, local.date, now);
     throw err;

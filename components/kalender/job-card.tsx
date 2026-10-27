@@ -50,7 +50,17 @@ export function JobCard({
         tabIndex={0}
       >
         <div className="flex items-center justify-between gap-1">
-          <span className="font-medium tabular-nums">{job.slot}</span>
+          <span className="flex items-center gap-1 font-medium tabular-nums">
+            {job.slot}
+            {job.createdByAi && (
+              <span
+                className="rounded-sm bg-accent px-1 text-[9px] font-semibold uppercase text-accent-foreground"
+                title="Vom KI-Assistenten gebucht"
+              >
+                KI
+              </span>
+            )}
+          </span>
           {partsMissing && (
             <TriangleAlert
               className="size-3.5 shrink-0 text-[#fab219]"

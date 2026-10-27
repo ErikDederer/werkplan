@@ -69,7 +69,7 @@ test('parallel bookings for a single-bay service: exactly one wins', async () =>
   assert.equal(won.length, 1, `exactly one booking succeeds, got ${won.length}`);
   for (const r of lost) {
     assert.ok((r as PromiseRejectedResult).reason instanceof SlotUnavailableError,
-      `losers get SlotUnavailableError, got ${(r as PromiseRejectedResult).reason}`);
+      `losers get SlotUnavailableError, got ${(r as PromiseRejectedResult).reason} cause=${JSON.stringify({ code: ((r as PromiseRejectedResult).reason as { cause?: { code?: string; message?: string } }).cause?.code, msg: ((r as PromiseRejectedResult).reason as { cause?: { message?: string } }).cause?.message })}`);
   }
 });
 

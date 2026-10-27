@@ -84,6 +84,37 @@ and per bay. `date`/`slot` are trigger-maintained workshop-local mirrors of
 Rate limits are shared across instances via `private.rate_limit_hit` in
 Postgres (workshop + end-user IP).
 
+## AI booking assistant (`lib/ai/`)
+
+```
+Widget (site) ─▶ /api/chat (site proxy, adds site key + visitor IP)
+              ─▶ POST /api/public/v1/chat ─▶ handleChatMessage()
+                   rate limits · token-bound conversation · history from ai_messages
+                   runTurn(): Claude ⇄ tools (≤ 6 rounds) ─▶ slot engine / bookAppointment
+                   append new messages · update ai_conversations
+```
+
+- `model.ts` — `ChatModel` seam: Claude via `@anthropic-ai/sdk` (beta
+  messages, prompt caching, server-side refusal fallback), `OfflineModel`
+  without credentials. EU-hosted providers would be further implementations.
+- `tool-definitions.ts` — strict JSON schemas for `search_services`,
+  `get_workshop_info`, `get_free_slots`, `create_booking`, `handoff_to_human`;
+  stable order so tools + system prompt form a cached prefix.
+- `tools.ts` — zod re-validation, execution against the real services,
+  audit entries (`ai_audit_log`, PII masked by `redact.ts`), UI hints for the
+  widget (slot chips, booking card, handoff).
+- `runner.ts` — one customer message → reply; append-only history replayed
+  unchanged (thinking/tool blocks), bounded loops, refusal/max_tokens handling.
+- `prompts.ts` — AI disclosure, reply language, German internal fields,
+  catalog-only prices, no diagnoses, safety handoff, injection rules.
+- `language.ts` — script/word heuristics for direction and a first guess;
+  the model's `customer_language` is authoritative (see docs/languages.md).
+
+WerkPlan shows the result in the job drawer ("Vom KI-Assistenten gebucht":
+German summary, language, original transcript) and in Anfragen
+("Rückrufwünsche aus dem KI-Chat"). Conversations are deleted after 90 days,
+the demo workshop's nightly.
+
 ## Demo data and reset
 
 `demo_admin.reset_werkplan_demo()` seeds "Autowerkstatt Nord" (18 services,

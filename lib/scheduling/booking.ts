@@ -9,7 +9,7 @@ import {
   vehicles,
   type JobSource,
 } from "@/lib/db/schema";
-import { isOverlapError } from "@/lib/db/errors";
+import { isBookingConflict } from "@/lib/db/errors";
 import { formatLicensePlate, normalizePhone, plateKey } from "@/lib/domain/contact";
 import { findSlotAt } from "./engine";
 import { loadSchedulingContext, loadServices } from "./context";
@@ -187,7 +187,8 @@ export async function bookAppointment(
           time: local.time,
         };
       } catch (err) {
-        if (isOverlapError(err)) continue; // taken meanwhile, try next option
+        // Taken meanwhile (or lost an overlap deadlock): try the next option.
+        if (isBookingConflict(err)) continue;
         throw err;
       }
     }

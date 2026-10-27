@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { InboxView } from "@/components/anfragen/inbox-view";
+import { HandoffList } from "@/components/anfragen/handoff-list";
+import { listOpenHandoffs } from "@/lib/repositories/conversations";
 import { listPendingBookingRequests } from "@/lib/repositories/booking-requests";
 import { getNextFreeSlots, isSlotFree } from "@/lib/repositories/scheduling";
 import { getServiceLabels, listServices } from "@/lib/repositories/services";
@@ -12,11 +14,12 @@ export const metadata: Metadata = {
 };
 
 export default async function AnfragenPage() {
-  const [requests, labels, services, workshop] = await Promise.all([
+  const [requests, labels, services, workshop, handoffs] = await Promise.all([
     listPendingBookingRequests(),
     getServiceLabels(),
     listServices({ includeInactive: true }),
     getCurrentWorkshop(),
+    listOpenHandoffs(),
   ]);
 
   // Check each wish against the live schedule; offer alternatives if taken.
@@ -36,5 +39,10 @@ export default async function AnfragenPage() {
     })
   );
 
-  return <InboxView requests={withAvailability} serviceLabels={labels} />;
+  return (
+    <>
+      <HandoffList handoffs={handoffs} />
+      <InboxView requests={withAvailability} serviceLabels={labels} />
+    </>
+  );
 }

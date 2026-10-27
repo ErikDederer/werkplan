@@ -466,3 +466,54 @@ export const bookingRequests = pgTable("booking_requests", {
 
   createdAt: createdAt(),
 });
+
+// ---------------------------------------------------------------------------
+// AI assistant conversations (phase 2)
+// ---------------------------------------------------------------------------
+
+export type ConversationStatus = "open" | "booked" | "handoff" | "resolved" | "closed";
+
+export const aiConversations = pgTable("ai_conversations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  channel: text("channel").$type<"chat" | "phone">().notNull().default("chat"),
+  tokenHash: text("token_hash").notNull(),
+  status: text("status").$type<ConversationStatus>().notNull().default("open"),
+  language: text("language"),
+  customerName: text("customer_name"),
+  customerPhone: text("customer_phone"),
+  customerEmail: text("customer_email"),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+  bookingRequestId: uuid("booking_request_id").references(() => bookingRequests.id, {
+    onDelete: "set null",
+  }),
+  summaryDe: text("summary_de"),
+  handoffReasonDe: text("handoff_reason_de"),
+  handoffUrgency: text("handoff_urgency").$type<"normal" | "urgent">(),
+  userMessageCount: integer("user_message_count").notNull().default(0),
+  privacyAcceptedAt: timestamp("privacy_accepted_at", { withTimezone: true }).notNull(),
+  ipHash: text("ip_hash"),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  resolvedBy: uuid("resolved_by"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const aiMessages = pgTable("ai_messages", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  conversationId: uuid("conversation_id")
+    .notNull()
+    .references(() => aiConversations.id, { onDelete: "cascade" }),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  role: text("role").$type<"user" | "assistant">().notNull(),
+  // Exact Messages API content blocks, replayed unchanged on the next turn.
+  content: jsonb("content").notNull(),
+  displayText: text("display_text"),
+  createdAt: createdAt(),
+});

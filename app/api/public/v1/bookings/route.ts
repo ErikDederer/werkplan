@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       });
     }
 
-    const result = await createPublicBooking(getDb(), workshop, parsed.data);
+    const { internal: _internal, ...result } = await createPublicBooking(getDb(), workshop, parsed.data);
     return Response.json(result, { status: 201 });
   } catch (err) {
     return errorResponse(err);

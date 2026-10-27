@@ -23,7 +23,9 @@ export async function POST(request: Request) {
       });
     }
 
-    const { internal: _internal, ...result } = await createPublicBooking(getDb(), workshop, parsed.data);
+    const result = await createPublicBooking(getDb(), workshop, parsed.data);
+    // Internal ids are for server-side linking only.
+    delete result.internal;
     return Response.json(result, { status: 201 });
   } catch (err) {
     return errorResponse(err);

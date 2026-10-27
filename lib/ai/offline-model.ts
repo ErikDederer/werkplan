@@ -1,4 +1,4 @@
-import type { ChatModel, ModelRequest, ModelResponse } from "./model";
+import type { ChatModel, ModelResponse } from "./model";
 
 /**
  * Stand-in when no Anthropic credentials are configured (local dev, CI,
@@ -9,7 +9,7 @@ import type { ChatModel, ModelRequest, ModelResponse } from "./model";
 export class OfflineModel implements ChatModel {
   readonly name = "offline";
 
-  async respond(_request: ModelRequest): Promise<ModelResponse> {
+  async respond(): Promise<ModelResponse> {
     return {
       content: [
         {

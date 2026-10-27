@@ -39,6 +39,10 @@ function executor(outcomes: Record<string, ToolOutcome | ((input: unknown) => To
   return { exec, calls };
 }
 
+/** Loosely typed view of stored blocks for assertions. */
+type Loose = Record<string, unknown>;
+const blocks = (m: StoredMessage) => m.content as unknown as Loose[];
+
 const SYSTEM = buildSystemPrompt({ workshopName: 'Autowerkstatt Nord', city: 'Braunschweig', today: '2026-10-27', timezone: 'Europe/Berlin' });
 
 // --- language -------------------------------------------------------------------
@@ -74,7 +78,7 @@ test('audit redaction masks contact data but keeps booking facts', () => {
     customer: { name: 'Mehmet Yılmaz', phone: '+49 176 44112233', email: 'm@example.de' },
     vehicle: { license_plate: 'WF-MY 345', make: 'BMW' },
     notes_de: 'Rückruf unter 0176 44112233 oder m.yilmaz@example.de',
-  }) as Record<string, any>;
+  }) as { starts_at: string; vehicle: Loose; customer: Loose };
   assert.equal(out.starts_at, '2026-11-03T09:00:00Z');
   assert.equal(out.vehicle.make, 'BMW');
   assert.notEqual(out.customer.name, 'Mehmet Yılmaz');
@@ -131,7 +135,7 @@ describe('runTurn', () => {
     assert.equal(calls.length, 1);
     assert.deepEqual(res.newMessages.map((m) => m.role), ['user', 'assistant', 'user', 'assistant']);
     assert.deepEqual(res.newMessages.map((m) => m.displayText), ['Wann habt ihr Zeit?', null, null, 'Ich habe Dienstag 10:00 oder 13:00 frei.']);
-    const toolResult = (res.newMessages[2].content as any[])[0];
+    const toolResult = blocks(res.newMessages[2])[0];
     assert.equal(toolResult.type, 'tool_result');
     assert.equal(toolResult.tool_use_id, 't1');
   });
@@ -139,7 +143,7 @@ describe('runTurn', () => {
   test('earlier turns are replayed unchanged (thinking blocks included)', async () => {
     const history: StoredMessage[] = [
       { role: 'user', content: [{ type: 'text', text: 'Hallo' }], displayText: 'Hallo' },
-      { role: 'assistant', content: [{ type: 'thinking', thinking: '', signature: 'sig-1' } as any, { type: 'text', text: 'Guten Tag!' }], displayText: 'Guten Tag!' },
+      { role: 'assistant', content: [{ type: 'thinking', thinking: '', signature: 'sig-1' }, { type: 'text', text: 'Guten Tag!' }], displayText: 'Guten Tag!' },
     ];
     const model = new ScriptedModel([{ content: [text('Gern.')], stop: 'end_turn' }]);
     const { exec } = executor({});
@@ -170,7 +174,7 @@ describe('runTurn', () => {
     ]);
     const { exec } = executor({ handoff_to_human: { isError: true, result: { error: 'Kontakt fehlt' } } });
     const res = await runTurn({ model, executor: exec, system: SYSTEM, history: [], userText: 'Ich will mit einem Menschen sprechen' });
-    assert.equal((res.newMessages[2].content as any[])[0].is_error, true);
+    assert.equal(blocks(res.newMessages[2])[0].is_error, true);
     assert.equal(res.status, undefined);
   });
 
@@ -187,7 +191,7 @@ describe('runTurn', () => {
     const { exec, calls } = executor({});
     const res = await runTurn({ model, executor: exec, system: SYSTEM, history: [], userText: 'Termin?' });
     assert.equal(calls.length, 0);
-    assert.ok((res.newMessages[1].content as any[]).every((b) => b.type !== 'tool_use'));
+    assert.ok(blocks(res.newMessages[1]).every((b) => b.type !== 'tool_use'));
   });
 
   test('tool loops are bounded', async () => {

@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import {
   addJobPart,
   assignMechanic,
-  createJob,
+  getJob,
   removeJobPart,
   rescheduleJob,
   updateJobNotes,
@@ -15,7 +15,13 @@ import {
 } from "@/lib/repositories/jobs";
 import type { Job, JobPart, JobStatus, PartStatus } from "@/lib/repositories/types";
 import { newJobSchema, type NewJobValues } from "@/lib/validations/job";
-import { serviceDurationFor, serviceLabelFor } from "@/lib/domain/services";
+import { isOverlapError, OVERLAP_MESSAGE } from "@/lib/db/errors";
+import { getStaffScope } from "@/lib/db/staff-client";
+import {
+  bookAppointment,
+  SlotUnavailableError,
+  UnknownServiceError,
+} from "@/lib/scheduling/booking";
 
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
@@ -40,23 +46,37 @@ export async function createJobAction(
   }
   const v = parsed.data;
 
-  const job = await createJob({
-    customerName: v.customerName,
-    customerPhone: v.customerPhone,
-    vehicleMake: v.vehicleMake,
-    vehicleModel: v.vehicleModel,
-    licensePlate: v.licensePlate,
-    vehicleHsn: v.vehicleHsn || null,
-    vehicleTsn: v.vehicleTsn || null,
-    mileageKm: v.mileageKm ? Number(v.mileageKm) : null,
-    serviceType: v.serviceType,
-    serviceLabel: serviceLabelFor(v.serviceType),
-    date: v.date,
-    slot: v.slot,
-    durationMinutes: serviceDurationFor(v.serviceType),
-    mechanicId: v.mechanicId || null,
-    notes: v.notes || null,
-  });
+  let job: Job | null;
+  try {
+    const { db, workshopId } = await getStaffScope();
+    const booked = await bookAppointment(db, {
+      workshopId,
+      serviceIds: [v.serviceId],
+      startsAt: new Date(v.startsAt),
+      customer: { name: v.customerName, phone: v.customerPhone },
+      vehicle: {
+        licensePlate: v.licensePlate,
+        make: v.vehicleMake,
+        model: v.vehicleModel,
+        hsn: v.vehicleHsn || null,
+        tsn: v.vehicleTsn || null,
+        mileageKm: v.mileageKm ? Number(v.mileageKm) : null,
+      },
+      notes: v.notes || null,
+      source: "manual",
+      actor: "staff",
+      mechanicId: v.mechanicId || null,
+    });
+    job = await getJob(booked.jobId);
+  } catch (err) {
+    if (err instanceof SlotUnavailableError || err instanceof UnknownServiceError) {
+      return { ok: false, message: err.message };
+    }
+    if (isOverlapError(err)) return { ok: false, message: OVERLAP_MESSAGE };
+    console.error("[createJobAction]", err);
+    return { ok: false, message: "Auftrag konnte nicht angelegt werden." };
+  }
+  if (!job) return { ok: false, message: "Auftrag konnte nicht angelegt werden." };
 
   revalidateJobViews();
   return { ok: true, data: job };
@@ -88,6 +108,7 @@ export async function rescheduleJobAction(
     revalidateJobViews();
     return { ok: true, data: job };
   } catch (err) {
+    if (isOverlapError(err)) return { ok: false, message: OVERLAP_MESSAGE };
     console.error("[rescheduleJobAction]", err);
     return { ok: false, message: "Termin konnte nicht verschoben werden." };
   }
@@ -103,6 +124,7 @@ export async function assignMechanicAction(
     revalidateJobViews();
     return { ok: true, data: job };
   } catch (err) {
+    if (isOverlapError(err)) return { ok: false, message: OVERLAP_MESSAGE };
     console.error("[assignMechanicAction]", err);
     return { ok: false, message: "Mechaniker konnte nicht zugewiesen werden." };
   }

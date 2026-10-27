@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { InboxProvider } from "@/lib/inbox-context";
 import { countPendingBookingRequests } from "@/lib/repositories/booking-requests";
+import { getCurrentFeatures, getCurrentWorkshop } from "@/lib/repositories/workshops";
 
 // Staff-only data: render per request and authorize again at the data layer.
 export const dynamic = "force-dynamic";
@@ -13,11 +14,27 @@ export default async function DashboardLayout({
   children: ReactNode;
 }) {
   await requireStaff();
-  const pendingCount = await countPendingBookingRequests();
+  const features = await getCurrentFeatures();
+  if (!features.has("werkplan_dashboard")) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-3 px-6">
+        <h1 className="font-heading text-2xl">WerkPlan ist in Ihrem Tarif nicht enthalten</h1>
+        <p className="text-sm text-muted-foreground">
+          Ihre Werkstatt nutzt den Tarif „Nur Website“: Online-Buchungen werden
+          direkt an Ihr bestehendes Werkstattsystem übertragen. Für Kalender,
+          Aufträge und Auslastung wechseln Sie bitte in einen WerkPlan-Tarif.
+        </p>
+      </main>
+    );
+  }
+  const [pendingCount, workshop] = await Promise.all([
+    countPendingBookingRequests(),
+    getCurrentWorkshop(),
+  ]);
 
   return (
     <InboxProvider initialPendingCount={pendingCount}>
-      <AppShell>{children}</AppShell>
+      <AppShell workshopName={workshop.name}>{children}</AppShell>
     </InboxProvider>
   );
 }

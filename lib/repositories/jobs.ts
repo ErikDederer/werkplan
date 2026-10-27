@@ -1,8 +1,10 @@
 import "server-only";
-import { and, asc, eq, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
-import { getStaffDb } from "@/lib/db/staff-client";
+import { and, asc, eq, gte, ilike, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { getStaffScope } from "@/lib/db/staff-client";
 import { jobParts, jobs } from "@/lib/db/schema";
 import { addDaysISO } from "@/lib/domain/calendar";
+import { zonedToUtc } from "@/lib/scheduling/time";
+import { getCurrentWorkshop } from "./workshops";
 import type {
   Job,
   JobPart,
@@ -12,7 +14,7 @@ import type {
   PartStatus,
 } from "./types";
 
-function toJob(row: typeof jobs.$inferSelect): Job {
+export function toJob(row: typeof jobs.$inferSelect): Job {
   return {
     id: row.id,
     customerName: row.customerName,
@@ -28,8 +30,15 @@ function toJob(row: typeof jobs.$inferSelect): Job {
     date: row.date,
     slot: row.slot,
     durationMinutes: row.durationMinutes,
+    startsAt: row.startsAt.toISOString(),
+    endsAt: row.endsAt.toISOString(),
     status: row.status,
     mechanicId: row.mechanicId,
+    bayId: row.bayId,
+    customerId: row.customerId,
+    vehicleId: row.vehicleId,
+    source: row.source,
+    createdByAi: row.createdByAi,
     notes: row.notes,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -48,8 +57,9 @@ function toPart(row: typeof jobParts.$inferSelect): JobPart {
 
 async function attachParts(jobRows: Job[]): Promise<JobWithParts[]> {
   if (jobRows.length === 0) return [];
+  const { db } = await getStaffScope();
   const ids = jobRows.map((j) => j.id);
-  const parts = await (await getStaffDb())
+  const parts = await db
     .select()
     .from(jobParts)
     .where(inArray(jobParts.jobId, ids));
@@ -65,15 +75,24 @@ async function attachParts(jobRows: Job[]): Promise<JobWithParts[]> {
   return jobRows.map((j) => ({ ...j, parts: byJob.get(j.id) ?? [] }));
 }
 
+/** Calendar/workload view: cancelled jobs no longer occupy the schedule. */
 export async function listJobsInRange(
   startDate: string,
   endDateExclusive: string
 ): Promise<JobWithParts[]> {
-  const rows = await (await getStaffDb())
+  const { db, workshopId } = await getStaffScope();
+  const rows = await db
     .select()
     .from(jobs)
-    .where(and(gte(jobs.date, startDate), lt(jobs.date, endDateExclusive)))
-    .orderBy(asc(jobs.date), asc(jobs.slot));
+    .where(
+      and(
+        eq(jobs.workshopId, workshopId),
+        gte(jobs.date, startDate),
+        lt(jobs.date, endDateExclusive),
+        ne(jobs.status, "storniert")
+      )
+    )
+    .orderBy(asc(jobs.startsAt));
   return attachParts(rows.map(toJob));
 }
 
@@ -87,11 +106,12 @@ export type JobFilters = {
 export async function listAllJobs(
   filters: JobFilters = {}
 ): Promise<JobWithParts[]> {
-  const conditions = [];
+  const { db, workshopId } = await getStaffScope();
+  const conditions = [eq(jobs.workshopId, workshopId)];
   if (filters.search) {
     const q = `%${filters.search}%`;
     conditions.push(
-      or(ilike(jobs.licensePlate, q), ilike(jobs.customerName, q))
+      or(ilike(jobs.licensePlate, q), ilike(jobs.customerName, q))!
     );
   }
   if (filters.status) conditions.push(eq(jobs.status, filters.status));
@@ -101,11 +121,11 @@ export async function listAllJobs(
     conditions.push(eq(jobs.mechanicId, filters.mechanicId));
   }
 
-  const rows = await (await getStaffDb())
+  const rows = await db
     .select()
     .from(jobs)
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(asc(jobs.date), asc(jobs.slot));
+    .where(and(...conditions))
+    .orderBy(asc(jobs.startsAt));
 
   let result = await attachParts(rows.map(toJob));
 
@@ -119,16 +139,26 @@ export async function listAllJobs(
 }
 
 export async function getJob(id: string): Promise<JobWithParts | null> {
-  const [row] = await (await getStaffDb()).select().from(jobs).where(eq(jobs.id, id));
+  const { db, workshopId } = await getStaffScope();
+  const [row] = await db
+    .select()
+    .from(jobs)
+    .where(and(eq(jobs.id, id), eq(jobs.workshopId, workshopId)));
   if (!row) return null;
   const [withParts] = await attachParts([toJob(row)]);
   return withParts;
 }
 
 export async function createJob(input: NewJobInput): Promise<Job> {
-  const [row] = await (await getStaffDb())
+  const { db, workshopId } = await getStaffScope();
+  const workshop = await getCurrentWorkshop();
+  const [row] = await db
     .insert(jobs)
     .values({
+      workshopId,
+      customerId: input.customerId ?? null,
+      vehicleId: input.vehicleId ?? null,
+      bayId: input.bayId ?? null,
       customerName: input.customerName,
       customerPhone: input.customerPhone,
       vehicleMake: input.vehicleMake,
@@ -141,11 +171,29 @@ export async function createJob(input: NewJobInput): Promise<Job> {
       serviceLabel: input.serviceLabel,
       date: input.date,
       slot: input.slot,
+      startsAt: zonedToUtc(input.date, input.slot, workshop.timezone),
       durationMinutes: input.durationMinutes,
+      bufferMinutes: input.bufferMinutes ?? 0,
       mechanicId: input.mechanicId ?? null,
+      source: input.source ?? "manual",
+      createdByAi: input.createdByAi ?? false,
       notes: input.notes ?? null,
     })
     .returning();
+  return toJob(row);
+}
+
+async function updateJob(
+  id: string,
+  values: Partial<typeof jobs.$inferInsert>
+): Promise<Job> {
+  const { db, workshopId } = await getStaffScope();
+  const [row] = await db
+    .update(jobs)
+    .set(values)
+    .where(and(eq(jobs.id, id), eq(jobs.workshopId, workshopId)))
+    .returning();
+  if (!row) throw new Error("Auftrag nicht gefunden.");
   return toJob(row);
 }
 
@@ -153,49 +201,30 @@ export async function updateJobStatus(
   id: string,
   status: JobStatus
 ): Promise<Job> {
-  const [row] = await (await getStaffDb())
-    .update(jobs)
-    .set({ status, updatedAt: new Date() })
-    .where(eq(jobs.id, id))
-    .returning();
-  return toJob(row);
+  return updateJob(id, { status });
 }
 
+/** Moving date/slot without touching starts_at lets the DB trigger recompute it in workshop time. */
 export async function rescheduleJob(
   id: string,
   date: string,
   slot: string
 ): Promise<Job> {
-  const [row] = await (await getStaffDb())
-    .update(jobs)
-    .set({ date, slot, updatedAt: new Date() })
-    .where(eq(jobs.id, id))
-    .returning();
-  return toJob(row);
+  return updateJob(id, { date, slot });
 }
 
 export async function assignMechanic(
   id: string,
   mechanicId: string | null
 ): Promise<Job> {
-  const [row] = await (await getStaffDb())
-    .update(jobs)
-    .set({ mechanicId, updatedAt: new Date() })
-    .where(eq(jobs.id, id))
-    .returning();
-  return toJob(row);
+  return updateJob(id, { mechanicId });
 }
 
 export async function updateJobNotes(
   id: string,
   notes: string | null
 ): Promise<Job> {
-  const [row] = await (await getStaffDb())
-    .update(jobs)
-    .set({ notes, updatedAt: new Date() })
-    .where(eq(jobs.id, id))
-    .returning();
-  return toJob(row);
+  return updateJob(id, { notes });
 }
 
 export async function getTodayKpis(today: string): Promise<{
@@ -228,16 +257,28 @@ export async function getTodayKpis(today: string): Promise<{
   return { jobsToday, missingParts, freeCapacityHours };
 }
 
+/** Restricts a job_parts write to parts whose job belongs to the caller's workshop. */
+async function partScope(partId: string) {
+  const { db, workshopId } = await getStaffScope();
+  const ownJobs = db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(eq(jobs.workshopId, workshopId));
+  return { db, where: and(eq(jobParts.id, partId), inArray(jobParts.jobId, ownJobs)) };
+}
+
 export async function updatePartStatus(
   partId: string,
   status: PartStatus,
   etaDate?: string | null
 ): Promise<JobPart> {
-  const [row] = await (await getStaffDb())
+  const { db, where } = await partScope(partId);
+  const [row] = await db
     .update(jobParts)
     .set({ status, ...(etaDate !== undefined ? { etaDate } : {}) })
-    .where(eq(jobParts.id, partId))
+    .where(where)
     .returning();
+  if (!row) throw new Error("Ersatzteil nicht gefunden.");
   return toPart(row);
 }
 
@@ -246,7 +287,10 @@ export async function addJobPart(
   name: string,
   etaDate?: string | null
 ): Promise<JobPart> {
-  const [row] = await (await getStaffDb())
+  const job = await getJob(jobId);
+  if (!job) throw new Error("Auftrag nicht gefunden.");
+  const { db } = await getStaffScope();
+  const [row] = await db
     .insert(jobParts)
     .values({ jobId, name, etaDate: etaDate ?? null })
     .returning();
@@ -254,5 +298,6 @@ export async function addJobPart(
 }
 
 export async function removeJobPart(partId: string): Promise<void> {
-  await (await getStaffDb()).delete(jobParts).where(eq(jobParts.id, partId));
+  const { db, where } = await partScope(partId);
+  await db.delete(jobParts).where(where);
 }

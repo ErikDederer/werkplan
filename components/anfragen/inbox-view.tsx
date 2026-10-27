@@ -5,27 +5,39 @@ import { useRouter } from "next/navigation";
 import { Check, Inbox, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { formatFullDayLabel } from "@/lib/domain/calendar";
-import { serviceLabelFor } from "@/lib/domain/services";
+import { formatDayLabel, formatFullDayLabel } from "@/lib/domain/calendar";
 import {
   acceptBookingRequestAction,
   declineBookingRequestAction,
 } from "@/lib/actions/booking-requests";
-import type { BookingRequest } from "@/lib/repositories/types";
+import type { BookingRequest, SlotSuggestion } from "@/lib/repositories/types";
+
+const SOURCE_LABELS: Record<string, string> = {
+  website: "Website",
+  phone: "Telefon",
+  ai_chat: "AI-Chat",
+};
 
 export function InboxView({
   requests,
+  serviceLabels,
 }: {
-  requests: (BookingRequest & { hasConflict: boolean })[];
+  requests: (BookingRequest & {
+    requestedFree: boolean;
+    alternatives: SlotSuggestion[];
+  })[];
+  serviceLabels: Record<string, string>;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  function handleAccept(id: string) {
+  function handleAccept(id: string, startsAt?: string) {
     startTransition(async () => {
-      const result = await acceptBookingRequestAction(id);
+      const result = await acceptBookingRequestAction(id, startsAt);
       if (result.ok) {
-        toast.success("Anfrage angenommen — Auftrag im Kalender angelegt.");
+        toast.success(
+          `Angenommen — ${result.data.slot} Uhr, Mechaniker und Arbeitsplatz automatisch eingeplant.`
+        );
         router.refresh();
       } else {
         toast.error(result.message);
@@ -66,9 +78,16 @@ export function InboxView({
                   <p className="font-semibold">{r.customerName}</p>
                   <p className="text-xs text-muted-foreground">{r.phone}</p>
                 </div>
-                <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
-                  {serviceLabelFor(r.serviceType)}
-                </span>
+                <div className="flex flex-col items-end gap-1">
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
+                    {serviceLabels[r.serviceType] ?? r.serviceType}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    via {SOURCE_LABELS[r.source] ?? r.source}
+                    {r.preferredLanguage !== "de" &&
+                      ` · Sprache: ${r.preferredLanguage.toUpperCase()}`}
+                  </span>
+                </div>
               </div>
 
               <dl className="space-y-1 text-sm">
@@ -82,10 +101,12 @@ export function InboxView({
                   <dt className="text-muted-foreground">Kennzeichen</dt>
                   <dd className="font-medium">{r.licensePlate}</dd>
                 </div>
-                <div className="flex justify-between">
-                  <dt className="text-muted-foreground">Kilometerstand</dt>
-                  <dd>{r.mileageKm.toLocaleString("de-DE")} km</dd>
-                </div>
+                {r.mileageKm !== null && (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Kilometerstand</dt>
+                    <dd>{r.mileageKm.toLocaleString("de-DE")} km</dd>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Wunschtermin</dt>
                   <dd>
@@ -100,10 +121,27 @@ export function InboxView({
                 </p>
               )}
 
-              {r.hasConflict && (
-                <div className="mt-2 flex items-center gap-1.5 rounded-md border border-[#fab21966] bg-[#fab21914] px-2 py-1.5 text-xs">
-                  <TriangleAlert className="size-3.5 shrink-0 text-[#fab219]" />
-                  Alle Mechaniker sind zu dieser Uhrzeit bereits verplant.
+              {!r.requestedFree && (
+                <div className="mt-2 rounded-md border border-[#fab21966] bg-[#fab21914] px-2 py-1.5 text-xs">
+                  <p className="flex items-center gap-1.5">
+                    <TriangleAlert className="size-3.5 shrink-0 text-[#fab219]" />
+                    Wunschtermin ist nicht mehr frei.
+                  </p>
+                  {r.alternatives.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {r.alternatives.map((alt) => (
+                        <Button
+                          key={alt.startsAt}
+                          size="xs"
+                          variant="outline"
+                          disabled={isPending}
+                          onClick={() => handleAccept(r.id, alt.startsAt)}
+                        >
+                          {formatDayLabel(alt.date)}, {alt.time}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -111,7 +149,7 @@ export function InboxView({
                 <Button
                   size="sm"
                   className="flex-1 gap-1.5"
-                  disabled={isPending}
+                  disabled={isPending || !r.requestedFree}
                   onClick={() => handleAccept(r.id)}
                 >
                   <Check className="size-3.5" />

@@ -1,5 +1,6 @@
 import { getTodayKpis } from "@/lib/repositories/jobs";
 import { listMechanics } from "@/lib/repositories/mechanics";
+import { listServices } from "@/lib/repositories/services";
 import { NewJobDialog } from "@/components/jobs/new-job-dialog";
 import { todayISO } from "@/lib/domain/calendar";
 
@@ -24,9 +25,10 @@ function StatTile({
 
 export async function Topbar() {
   const today = todayISO();
-  const [kpis, mechanics] = await Promise.all([
+  const [kpis, mechanics, services] = await Promise.all([
     getTodayKpis(today),
     listMechanics(),
+    listServices(),
   ]);
 
   const todayLabel = new Date(`${today}T00:00:00`).toLocaleDateString(
@@ -47,7 +49,7 @@ export async function Topbar() {
           />
         </dl>
       </div>
-      <NewJobDialog mechanics={mechanics} />
+      <NewJobDialog mechanics={mechanics} services={services} />
     </header>
   );
 }

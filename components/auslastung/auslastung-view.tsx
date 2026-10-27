@@ -16,10 +16,13 @@ export function AuslastungView({
   initialJobs,
   mechanics,
   mondayISO,
+  suggestions,
 }: {
   initialJobs: JobWithParts[];
   mechanics: Mechanic[];
   mondayISO: string;
+  /** jobId → free, qualified mechanic at the job's time (from the slot engine). */
+  suggestions: Record<string, string | null>;
 }) {
   const router = useRouter();
   const [jobs, setJobs] = useState(initialJobs);
@@ -90,7 +93,7 @@ export function AuslastungView({
         <UnassignedPool
           unassignedJobs={unassignedJobs}
           mechanics={mechanics}
-          weekJobs={jobs}
+          suggestions={suggestions}
           onAssign={handleAssign}
         />
       </div>

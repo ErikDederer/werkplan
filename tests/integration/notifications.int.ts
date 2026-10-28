@@ -191,3 +191,33 @@ test('cancelling via link is refused inside the free-cancellation window', async
   const token = createLinkToken({ kind: 'appointment', id: jobId, expiresAt: new Date(soon.getTime() + 86_400_000) });
   assert.deepEqual(await cancelAppointment(db, token), { ok: false, reason: 'not_changeable' });
 });
+
+test('demo workshop is pinned to simulated delivery after a reset', async () => {
+  const { workshops } = await import('../../lib/db/schema');
+  const { parseWorkshopSettings } = await import('../../lib/domain/workshop-settings');
+  const [w] = await db.select().from(workshops).where(eq(workshops.id, WORKSHOP));
+  assert.equal(parseWorkshopSettings(w.settings).notifications.deliveryMode, 'mock');
+});
+
+test('a campaign run is idempotent: the same occasion is enqueued once', async () => {
+  const { runCampaign } = await import('../../lib/notifications/campaigns');
+  const { campaignRuns } = await import('../../lib/db/schema');
+  const { sql } = await import('drizzle-orm');
+  const first = await runCampaign(db, { workshopId: WORKSHOP, kind: 'service', trigger: 'manual' });
+  const second = await runCampaign(db, { workshopId: WORKSHOP, kind: 'service', trigger: 'manual' });
+  try {
+    assert.ok(first.audience > 0, 'demo has reachable vehicles with a due service');
+    assert.equal(second.audience, first.audience);
+    assert.equal(second.enqueued, 0, 'nobody is messaged twice for the same service cycle');
+    const queued = await db.select().from(notifications)
+      .where(sql`${notifications.payload}->>'campaignRunId' = ${first.runId}`);
+    assert.equal(queued.length, first.enqueued);
+    assert.ok(queued.every((n) => n.event === 'campaign_service' && n.payload.lastServiceDate));
+  } finally {
+    const ids = [first.runId, second.runId].filter((x): x is string => !!x);
+    for (const id of ids) {
+      await db.delete(notifications).where(sql`${notifications.payload}->>'campaignRunId' = ${id}`);
+    }
+    await db.delete(campaignRuns).where(inArray(campaignRuns.id, ids));
+  }
+});

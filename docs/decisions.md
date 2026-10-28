@@ -165,3 +165,95 @@ Zwei gleichzeitige Buchungen mit überlappenden Zeiträumen können im
 Exclusion-Constraint aufeinander warten; Postgres bricht eine davon mit
 `40P01` ab. `bookAppointment()` behandelt das wie `23P01` und versucht die
 nächste Option. Gefunden durch den Integrationstest.
+
+---
+
+## 19. Ein Postausgang für alles: `notifications` als Outbox und Versandlog
+
+Jede Kundennachricht ist eine Zeile mit `dedupe_key` (eindeutig pro Werkstatt),
+z. B. `confirmation:<job>`, `reminder:<job>:<startzeit>`, `hu:<fahrzeug>:<datum>`.
+Einreihen ist damit idempotent – egal wie oft ein Trigger oder eine Kampagne
+läuft. Eingereiht wird ohne Kanal und Text; der Dispatcher entscheidet beim
+Versand (Kanal, Einwilligung, Sprache, aktueller Termin) und speichert, was
+tatsächlich rausging. So zeigt der Postausgang die echte Nachricht, und eine
+Erinnerung für einen inzwischen verschobenen Termin wird verworfen statt
+falsch versendet.
+
+**Verworfen:** Text beim Einreihen rendern – veraltet, sobald sich der Termin
+ändert, und Übersetzungen würden in Datenbank-Triggern gebraucht.
+
+## 20. Termin-Ereignisse kommen aus Datenbank-Triggern
+
+Die Mobile-App schreibt direkt per RLS in `jobs`, ohne Server-Code. Damit
+„Fertig“ in der App genauso eine SMS auslöst wie im Dashboard, reihen
+Trigger auf `jobs` die Ereignisse ein (Buchung, Verschiebung, Storno,
+Annahme, Fertig, Abgeholt). Server-Aktionen rufen danach `dispatchSoon()` für
+sofortigen Versand; pg_cron prüft jede Minute und weckt WerkPlan per pg_net
+nur, wenn etwas fällig ist. URL und Geheimnis liegen in Supabase Vault
+(`scripts/set-cron-secrets.ts`), nicht in Migrationen. Demo-Reset und
+Massenimporte setzen `werkplan.suppress_notifications`.
+
+## 21. Kanäle hinter Adaptern, Demo immer simuliert
+
+E-Mail (Resend), SMS (Twilio) und WhatsApp (Meta Cloud API) sind Adapter
+hinter einem Interface, per `fetch` ohne SDK. Echter Versand nur, wenn die
+Werkstatt `deliveryMode = live` hat **und** der Anbieter konfiguriert ist;
+sonst nimmt der Mock-Adapter die Nachricht an und der Postausgang zeigt sie
+als „Simuliert“. Die Demo-Werkstatt wird bei jedem Reset auf `mock` gesetzt
+(Test prüft das), damit erfundene Demo-Nummern nie angeschrieben werden.
+Dauerhafte Fehler (4xx) werden nicht wiederholt, sonst bis zu 5 Versuche mit
+Backoff 2–16 Minuten.
+
+## 22. Einwilligung pro Kanal und Zweck, Abmeldung pro Kanal
+
+Termin-E-Mails laufen als Vertragsabwicklung (Art. 6 Abs. 1 lit. b DSGVO)
+ohne gesonderte Einwilligung; SMS/WhatsApp brauchen die Einwilligung aus der
+Buchung, Kampagnen eine Werbe-Einwilligung für genau diesen Kanal (Art. 6
+Abs. 1 lit. a DSGVO, § 7 UWG). Der Abmeldelink in jeder Nachricht sperrt den
+Kanal (`customers.opted_out_channels`) und widerruft alle Einwilligungen
+darauf mit Zeitstempel; eine neue Einwilligung bei einer späteren Buchung
+hebt die Sperre auf. E-Mails tragen `List-Unsubscribe` + One-Click-POST (RFC
+8058); die Seite selbst verlangt einen Klick, damit Link-Scanner niemanden
+abmelden. Ruhezeiten (Standard 20–8 Uhr) gelten für Erinnerungen,
+Bewertungsanfragen und Kampagnen, nicht für Bestätigungen und Statusmeldungen.
+
+## 23. Kundenlinks ohne Login: kompakte signierte Tokens
+
+Termin verwalten, abmelden und Klick-Tracking nutzen ein binäres Token
+(Art, UUID, Ablauf, Kanal + 12 Byte HMAC-SHA256, Base64url, 46 Zeichen –
+passt in eine SMS). Nichts wird gespeichert; `LINK_SIGNING_SECRET` zu
+wechseln entwertet alle Links. Terminlinks gelten bis einen Tag nach dem
+Termin, Abmeldelinks zwei Jahre. Absagen und Verschieben sind online nur
+außerhalb der kostenfreien Stornofrist der Werkstatt und vor der Annahme
+des Fahrzeugs möglich; das Verschieben nutzt dieselbe Slot-Engine
+(`moveAppointment`) und behält wenn möglich den Mechaniker.
+
+## 24. Vorlagen auf Deutsch und Englisch, andere Sprachen per KI übersetzt
+
+Eingebaute Vorlagen gibt es auf DE/EN, die Werkstatt kann jede überschreiben.
+Für andere Kundensprachen übersetzt Claude die **Vorlage** (mit Platzhaltern),
+nicht die fertige Nachricht – es verlassen also keine Kundendaten das System.
+Platzhalterwerte sind sprachneutral (Namen, Kennzeichen, per `Intl`
+formatierte Daten, Links). Eine Übersetzung, die einen Platzhalter verliert
+oder erfindet, wird verworfen (Rückfall Englisch). Ergebnisse werden pro
+Werkstatt und Quelltext-Hash gecacht; jede Übersetzung steht im
+`ai_audit_log`. Funktion `ai_translation` (Tarife AI und „Nur Website“).
+
+## 25. Kampagnen sind Abfragen plus Dedupe, keine Listen
+
+HU (`vehicles.next_hu_date` im Vorlauf), Reifen (Saisonfenster Frühjahr/
+Herbst, ohne Kunden mit Reifentermin in dieser Saison) und Inspektion (Zeit
+seit `vehicles.last_service_date` oder geschätzte Kilometer seit
+`last_service_km`; ohne Historie wird niemand angeschrieben). Ein Lauf
+reiht nur erreichbare Kunden ein (Werbe-Einwilligung auf einem
+Kampagnenkanal); der Dedupe-Schlüssel pro Anlass macht täglichen Lauf und
+„Jetzt senden“ gefahrlos. „Gebucht“ zählt nur Buchungen der passenden
+Leistung innerhalb von 30 Tagen nach der Nachricht; der Umsatz ist die
+Untergrenze aus den Katalogpreisen.
+
+## 26. Serviceheft am Fahrzeug
+
+`vehicles.last_service_date` / `last_service_km` werden beim Abschluss eines
+Inspektions- oder Ölwechsel-Auftrags (Status „Fertig“) per Trigger
+aktualisiert. Kilometerschätzung: tatsächliche Fahrleistung zwischen letzter
+Inspektion und letztem bekannten Stand, sonst 13.000 km/Jahr.

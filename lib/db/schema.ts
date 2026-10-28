@@ -300,6 +300,9 @@ export const vehicles = pgTable("vehicles", {
   firstRegistration: date("first_registration", { mode: "string" }),
   nextHuDate: date("next_hu_date", { mode: "string" }),
   mileageKm: integer("mileage_km"),
+  // Last maintenance (updated when an Inspektion/Ölwechsel job is finished).
+  lastServiceDate: date("last_service_date", { mode: "string" }),
+  lastServiceKm: integer("last_service_km"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

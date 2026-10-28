@@ -7,6 +7,7 @@ import {
   errorResponse,
 } from "@/lib/public-api/auth";
 import { createPublicBooking, publicBookingSchema } from "@/lib/public-api/booking";
+import { dispatchSoon } from "@/lib/notifications/dispatch-soon";
 
 /** Books (or, in request mode, requests) a slot. 409 + alternatives if it's gone. */
 export async function POST(request: Request) {
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
     }
 
     const result = await createPublicBooking(getDb(), workshop, parsed.data);
+    dispatchSoon(workshop.id);
     // Internal ids are for server-side linking only.
     delete result.internal;
     return Response.json(result, { status: 201 });

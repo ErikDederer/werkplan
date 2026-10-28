@@ -1,0 +1,315 @@
+import "server-only";
+import { and, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
+import type { Db } from "@/lib/db/client";
+import {
+  communicationConsents,
+  customers,
+  jobServices,
+  jobs,
+  notifications,
+  services,
+  vehicles,
+  workshopFeatures,
+  workshops,
+} from "@/lib/db/schema";
+import { resolveFeatures, type Feature } from "@/lib/domain/features";
+import { parseWorkshopSettings, type WorkshopSettings } from "@/lib/domain/workshop-settings";
+import { normalizePhone } from "@/lib/domain/contact";
+import { getAdapter, PermanentDeliveryError } from "./channels";
+import {
+  campaignOf,
+  isCampaignEvent,
+  purposeOf,
+  respectsQuietHours,
+  type Channel,
+  type NotificationEvent,
+  type SkipReason,
+} from "./events";
+import { chooseChannel, MAX_ATTEMPTS, quietHoursDelay, retryDelayMinutes } from "./policy";
+import { renderMessage } from "./render";
+import { canTranslate } from "./translate";
+
+type NotificationRow = typeof notifications.$inferSelect;
+type Workshop = typeof workshops.$inferSelect;
+
+export type DispatchSummary = {
+  processed: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  deferred: number;
+};
+
+type WorkshopContext = { workshop: Workshop; features: Set<Feature>; settings: WorkshopSettings };
+
+/**
+ * Sends everything that is due. Safe to run concurrently (rows are claimed
+ * with FOR UPDATE SKIP LOCKED) and repeatedly (a claimed row is finished
+ * exactly once; rows stuck in 'sending' for 10 minutes are reclaimed).
+ * Called every minute by pg_cron via /api/internal/notifications/dispatch,
+ * and right after staff actions for immediate feedback.
+ */
+export async function dispatchDueNotifications(
+  db: Db,
+  opts: {
+    workshopId?: string;
+    /** Only this customer's messages (tests, "resend" from the customer view). */
+    customerId?: string;
+    limit?: number;
+    now?: Date;
+    budgetMs?: number;
+  } = {}
+): Promise<DispatchSummary> {
+  const started = Date.now();
+  const summary: DispatchSummary = { processed: 0, sent: 0, skipped: 0, failed: 0, deferred: 0 };
+  const cache = new Map<string, WorkshopContext | null>();
+
+  while (Date.now() - started < (opts.budgetMs ?? 40_000)) {
+    const batch = await claim(db, opts.limit ?? 25, opts.workshopId, opts.customerId);
+    if (batch.length === 0) break;
+    for (const row of batch) {
+      summary.processed++;
+      const outcome = await processOne(db, row, cache, opts.now ?? new Date());
+      summary[outcome]++;
+    }
+  }
+  return summary;
+}
+
+async function claim(db: Db, limit: number, workshopId?: string, customerId?: string): Promise<NotificationRow[]> {
+  const scope = sql.join(
+    [
+      workshopId ? sql`and workshop_id = ${workshopId}` : sql``,
+      customerId ? sql`and customer_id = ${customerId}` : sql``,
+    ],
+    sql` `
+  );
+  const claimed = await db.execute<{ id: string }>(sql`
+    update notifications set status = 'sending', locked_at = now(), attempts = attempts + 1
+    where id in (
+      select id from notifications
+      where ((status = 'queued' and scheduled_for <= now())
+          or (status = 'sending' and locked_at < now() - interval '10 minutes'))
+        ${scope}
+      order by scheduled_for
+      limit ${limit}
+      for update skip locked)
+    returning id`);
+  const ids = [...claimed].map((r) => r.id);
+  if (ids.length === 0) return [];
+  return db.select().from(notifications).where(inArray(notifications.id, ids));
+}
+
+async function loadWorkshop(db: Db, id: string, cache: Map<string, WorkshopContext | null>) {
+  if (cache.has(id)) return cache.get(id)!;
+  const [workshop] = await db.select().from(workshops).where(eq(workshops.id, id));
+  let ctx: WorkshopContext | null = null;
+  if (workshop) {
+    const overrides = await db
+      .select({ feature: workshopFeatures.feature, enabled: workshopFeatures.enabled })
+      .from(workshopFeatures)
+      .where(eq(workshopFeatures.workshopId, id));
+    ctx = {
+      workshop,
+      features: resolveFeatures(workshop.plan, overrides),
+      settings: parseWorkshopSettings(workshop.settings),
+    };
+  }
+  cache.set(id, ctx);
+  return ctx;
+}
+
+type Outcome = "sent" | "skipped" | "failed" | "deferred";
+
+async function finish(db: Db, id: string, values: Partial<typeof notifications.$inferInsert>) {
+  await db
+    .update(notifications)
+    .set({ lockedAt: null, ...values })
+    .where(eq(notifications.id, id));
+}
+
+async function skip(db: Db, row: NotificationRow, reason: SkipReason): Promise<Outcome> {
+  await finish(db, row.id, { status: "skipped", skipReason: reason });
+  return "skipped";
+}
+
+function preferenceFor(event: NotificationEvent, settings: WorkshopSettings): { enabled: boolean; channels: Channel[] } {
+  if (isCampaignEvent(event)) return settings.campaigns[campaignOf(event)];
+  return settings.notifications.events[event];
+}
+
+async function processOne(
+  db: Db,
+  row: NotificationRow,
+  cache: Map<string, WorkshopContext | null>,
+  now: Date
+): Promise<Outcome> {
+  try {
+    const ctx = await loadWorkshop(db, row.workshopId, cache);
+    if (!ctx) return skip(db, row, "feature_disabled");
+    const { workshop, features, settings } = ctx;
+    const event = row.event;
+
+    if (!features.has(isCampaignEvent(event) ? "campaigns" : "notifications")) return skip(db, row, "feature_disabled");
+    const pref = preferenceFor(event, settings);
+    if (!pref.enabled) return skip(db, row, "event_disabled");
+    if (!row.customerId) return skip(db, row, "no_customer");
+
+    const [customer] = await db.select().from(customers).where(eq(customers.id, row.customerId));
+    if (!customer) return skip(db, row, "no_customer");
+
+    const [job] = row.jobId ? await db.select().from(jobs).where(eq(jobs.id, row.jobId)) : [];
+    const stale = await isOutdated(db, row, job, customer.id, settings, now);
+    if (stale) return skip(db, row, stale);
+
+    if (respectsQuietHours(event)) {
+      const later = quietHoursDelay(now, workshop.timezone, settings.notifications.quietHours);
+      if (later) {
+        await finish(db, row.id, { status: "queued", scheduledFor: later, attempts: Math.max(0, row.attempts - 1) });
+        return "deferred";
+      }
+    }
+
+    const consentRows = await db
+      .select({ channel: communicationConsents.channel, purpose: communicationConsents.purpose })
+      .from(communicationConsents)
+      .where(and(eq(communicationConsents.customerId, customer.id), isNull(communicationConsents.revokedAt)));
+    const choice = chooseChannel(pref.channels, purposeOf(event), {
+      email: customer.email,
+      phone: customer.phone ? normalizePhone(customer.phone) : null,
+      optedOut: customer.optedOutChannels,
+      consents: new Set(consentRows.map((c) => `${c.channel}:${c.purpose}`)),
+    });
+    if (!choice.ok) return skip(db, row, choice.reason);
+
+    const vehicleId = row.vehicleId ?? job?.vehicleId ?? null;
+    const [vehicle] = vehicleId
+      ? await db
+          .select({ make: vehicles.make, model: vehicles.model, licensePlate: vehicles.licensePlate })
+          .from(vehicles)
+          .where(eq(vehicles.id, vehicleId))
+      : [];
+    const serviceNames = job
+      ? await db
+          .select({ nameDe: services.nameDe, nameEn: services.nameEn })
+          .from(jobServices)
+          .innerJoin(services, eq(services.id, jobServices.serviceId))
+          .where(eq(jobServices.jobId, job.id))
+          .orderBy(jobServices.position)
+      : [];
+
+    const message = await renderMessage(db, {
+      notificationId: row.id,
+      event,
+      payload: row.payload,
+      channel: choice.channel,
+      language: customer.preferredLanguage,
+      translate: features.has("ai_translation") && canTranslate(),
+      workshop,
+      settings,
+      customer: { id: customer.id, name: customer.name },
+      job: job ?? null,
+      vehicle: vehicle ?? null,
+      services: serviceNames.length ? serviceNames : job ? [{ nameDe: job.serviceLabel, nameEn: job.serviceLabel }] : [],
+    });
+
+    const adapter = getAdapter(choice.channel, settings.notifications.deliveryMode);
+    const content = {
+      channel: choice.channel,
+      recipient: choice.recipient,
+      language: message.language,
+      subject: message.subject,
+      body: message.text,
+      provider: adapter.provider,
+    };
+
+    try {
+      const result = await adapter.send({
+        to: choice.recipient,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+        headers: message.headers,
+        fromName: workshop.name,
+        replyTo: workshop.email,
+        idempotencyKey: row.id,
+        language: message.language,
+      });
+      await finish(db, row.id, {
+        ...content,
+        status: "sent",
+        sentAt: new Date(),
+        providerMessageId: result.providerMessageId,
+        lastError: null,
+      });
+      return "sent";
+    } catch (err) {
+      const permanent = err instanceof PermanentDeliveryError || row.attempts >= MAX_ATTEMPTS;
+      await finish(db, row.id, {
+        ...content,
+        status: permanent ? "failed" : "queued",
+        lastError: err instanceof Error ? err.message.slice(0, 500) : String(err),
+        scheduledFor: permanent ? row.scheduledFor : new Date(now.getTime() + retryDelayMinutes(row.attempts) * 60_000),
+      });
+      return permanent ? "failed" : "deferred";
+    }
+  } catch (err) {
+    // Rendering or DB trouble: retry later like a provider error.
+    console.error("[notifications] dispatch failed", row.id, err);
+    const permanent = row.attempts >= MAX_ATTEMPTS;
+    await finish(db, row.id, {
+      status: permanent ? "failed" : "queued",
+      lastError: err instanceof Error ? err.message.slice(0, 500) : String(err),
+      scheduledFor: new Date(now.getTime() + retryDelayMinutes(row.attempts) * 60_000),
+    });
+    return permanent ? "failed" : "deferred";
+  }
+}
+
+/** Has the situation changed since the message was enqueued? */
+async function isOutdated(
+  db: Db,
+  row: NotificationRow,
+  job: typeof jobs.$inferSelect | undefined,
+  customerId: string,
+  settings: WorkshopSettings,
+  now: Date
+): Promise<SkipReason | null> {
+  const event = row.event;
+  if (isCampaignEvent(event)) return null;
+  if (!job) return "outdated";
+
+  const sameTime = !row.payload.startsAt || new Date(row.payload.startsAt).getTime() === job.startsAt.getTime();
+  switch (event) {
+    case "booking_confirmation":
+    case "booking_rescheduled":
+    case "reminder":
+      if (job.status === "storniert") return "job_cancelled";
+      if (!sameTime) return "rescheduled";
+      if (job.startsAt <= now) return "outdated";
+      return null;
+    case "booking_cancelled":
+      return job.status === "storniert" ? null : "outdated";
+    case "vehicle_received":
+      return job.status === "storniert" ? "job_cancelled" : null;
+    case "ready_for_pickup":
+      return job.status === "fertig" ? null : "outdated";
+    case "review_request": {
+      if (!settings.googleReviewUrl) return "no_review_url";
+      const [recent] = await db
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.customerId, customerId),
+            eq(notifications.event, "review_request"),
+            eq(notifications.status, "sent"),
+            ne(notifications.id, row.id),
+            gte(notifications.sentAt, new Date(now.getTime() - 180 * 86_400_000))
+          )
+        )
+        .limit(1);
+      return recent ? "recently_asked" : null;
+    }
+  }
+}

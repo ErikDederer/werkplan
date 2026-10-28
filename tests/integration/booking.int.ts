@@ -7,7 +7,7 @@ import { config } from 'dotenv';
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { getDb } from '../../lib/db/client';
-import { customers, jobs, services, vehicles } from '../../lib/db/schema';
+import { customers, jobs, notifications, services, vehicles } from '../../lib/db/schema';
 import { bookAppointment, SlotUnavailableError } from '../../lib/scheduling/booking';
 import { loadSchedulingContext, loadServices } from '../../lib/scheduling/context';
 import { findFreeSlots } from '../../lib/scheduling/engine';
@@ -28,6 +28,7 @@ after(async () => {
     .where(and(eq(customers.workshopId, WORKSHOP), eq(customers.name, MARKER)));
   const ids = testCustomers.map((c) => c.id);
   if (ids.length) {
+    await db.delete(notifications).where(inArray(notifications.customerId, ids));
     await db.delete(vehicles).where(inArray(vehicles.customerId, ids));
     await db.delete(customers).where(inArray(customers.id, ids));
   }

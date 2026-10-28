@@ -12,6 +12,7 @@ export const FEATURES = [
   "ai_chat",
   "notifications",
   "campaigns",
+  "ai_translation", // customer messages in languages beyond DE/EN
   "digital_inspection",
   "ai_inspection_text",
   "document_scan",
@@ -51,6 +52,7 @@ export const PLAN_FEATURES: Record<Plan, readonly Feature[]> = {
     "smart_scheduling",
     "ai_chat",
     "notifications",
+    "ai_translation",
     "calendar_connector",
   ],
   basic: BASIC,
@@ -58,6 +60,7 @@ export const PLAN_FEATURES: Record<Plan, readonly Feature[]> = {
   ai: [
     ...PRO,
     "ai_chat",
+    "ai_translation",
     "ai_inspection_text",
     "document_scan",
     "ai_estimates",

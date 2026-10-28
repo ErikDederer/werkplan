@@ -7,7 +7,7 @@ import { config } from 'dotenv';
 import { eq, inArray } from 'drizzle-orm';
 import type Anthropic from '@anthropic-ai/sdk';
 import { getDb } from '../../lib/db/client';
-import { aiAuditLog, aiConversations, aiMessages, bookingRequests, customers, jobs, vehicles, workshops } from '../../lib/db/schema';
+import { aiAuditLog, aiConversations, aiMessages, bookingRequests, customers, jobs, notifications, vehicles, workshops } from '../../lib/db/schema';
 import { handleChatMessage } from '../../lib/ai/chat-service';
 import type { ChatModel, ModelRequest, ModelResponse } from '../../lib/ai/model';
 
@@ -27,6 +27,7 @@ after(async () => {
     await db.delete(aiAuditLog).where(eq(aiAuditLog.conversationId, conversationId));
     await db.delete(aiConversations).where(eq(aiConversations.id, conversationId));
     if (c?.customerId) {
+      await db.delete(notifications).where(eq(notifications.customerId, c.customerId));
       await db.delete(vehicles).where(eq(vehicles.customerId, c.customerId));
       await db.delete(customers).where(eq(customers.id, c.customerId));
     }

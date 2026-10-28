@@ -41,5 +41,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# iCloud Drive conflict copies ("file 2.ts")
+# iCloud Drive conflict copies ("file 2.ts", "folder 2/")
 * 2.*
+* 2
+* 2/

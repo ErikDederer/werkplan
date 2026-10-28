@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Tags, Users, Warehouse } from "lucide-react";
+import { ChevronRight, Megaphone, MessageSquareText, Tags, Users, Warehouse } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Mehr",
-  description: "Stammdaten: Kunden, Leistungen und Ressourcen.",
+  description: "Kommunikation und Stammdaten: Nachrichten, Kampagnen, Kunden, Leistungen und Ressourcen.",
 };
+
+const COMMUNICATION = [
+  { href: "/nachrichten", label: "Nachrichten", text: "Postausgang, Vorlagen, Einstellungen", icon: MessageSquareText },
+  { href: "/kampagnen", label: "Kampagnen", text: "HU, Reifenwechsel, Inspektion", icon: Megaphone },
+];
 
 const LINKS = [
   { href: "/kunden", label: "Kunden & Fahrzeuge", text: "Kontakte, Fahrzeuge, HU-Termine", icon: Users },
@@ -13,24 +18,36 @@ const LINKS = [
   { href: "/ressourcen", label: "Ressourcen", text: "Mechaniker, Arbeitsplätze, Öffnungszeiten", icon: Warehouse },
 ];
 
+function LinkList({ links }: { links: typeof LINKS }) {
+  return (
+    <ul className="divide-y rounded-lg border">
+      {links.map(({ href, label, text, icon: Icon }) => (
+        <li key={href}>
+          <Link href={href} className="flex items-center gap-3 p-4 hover:bg-muted/40 focus-visible:bg-muted/40">
+            <Icon className="size-5 text-muted-foreground" aria-hidden />
+            <span className="flex-1">
+              <span className="block font-medium">{label}</span>
+              <span className="block text-sm text-muted-foreground">{text}</span>
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function MehrPage() {
   return (
-    <div className="p-4 sm:p-6">
-      <h1 className="mb-4 font-heading text-2xl font-semibold">Stammdaten</h1>
-      <ul className="divide-y rounded-lg border">
-        {LINKS.map(({ href, label, text, icon: Icon }) => (
-          <li key={href}>
-            <Link href={href} className="flex items-center gap-3 p-4 hover:bg-muted/40 focus-visible:bg-muted/40">
-              <Icon className="size-5 text-muted-foreground" aria-hidden />
-              <span className="flex-1">
-                <span className="block font-medium">{label}</span>
-                <span className="block text-sm text-muted-foreground">{text}</span>
-              </span>
-              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <div className="space-y-8 p-4 sm:p-6">
+      <section>
+        <h1 className="mb-4 font-heading text-2xl font-semibold">Kommunikation</h1>
+        <LinkList links={COMMUNICATION} />
+      </section>
+      <section>
+        <h2 className="mb-4 font-heading text-2xl font-semibold">Stammdaten</h2>
+        <LinkList links={LINKS} />
+      </section>
     </div>
   );
 }

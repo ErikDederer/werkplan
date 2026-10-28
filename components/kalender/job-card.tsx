@@ -2,7 +2,7 @@
 
 import { useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, TriangleAlert } from "lucide-react";
+import { CalendarCheck, ChevronDown, TriangleAlert } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,6 +59,12 @@ export function JobCard({
               >
                 KI
               </span>
+            )}
+            {job.customerConfirmedAt && (
+              <CalendarCheck
+                className="size-3 text-emerald-600"
+                aria-label="Vom Kunden bestätigt"
+              />
             )}
           </span>
           {partsMissing && (

@@ -119,7 +119,7 @@ export function NotificationSettingsForm({ initial }: { initial: NotificationSet
             return (
               <li key={key} className="space-y-2 p-3">
                 <label className="flex items-start gap-3">
-                  <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={ev.enabled}
+                  <input type="checkbox" className="mt-1 size-4 accent-primary" checked={ev.enabled}
                     onChange={(e) => setEvent(key, { enabled: e.target.checked })} />
                   <span>
                     <span className="block text-sm font-medium">{EVENT_LABELS[key]}</span>

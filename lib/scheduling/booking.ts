@@ -308,6 +308,11 @@ async function recordConsents(tx: Tx, input: BookingInput, customerId: string) {
             isNull(communicationConsents.revokedAt)
           )
         );
+      // A fresh opt-in lifts an earlier one-click unsubscribe for that channel.
+      await tx
+        .update(customers)
+        .set({ optedOutChannels: sql`array_remove(${customers.optedOutChannels}, ${channel})` })
+        .where(eq(customers.id, customerId));
       if (active) continue;
       await tx.insert(communicationConsents).values({
         workshopId: input.workshopId,
@@ -319,4 +324,69 @@ async function recordConsents(tx: Tx, input: BookingInput, customerId: string) {
       });
     }
   }
+}
+
+export class JobNotMovableError extends Error {
+  constructor() {
+    super("Dieser Termin kann nicht mehr verschoben werden.");
+    this.name = "JobNotMovableError";
+  }
+}
+
+/**
+ * Moves an existing job to a new start, re-checked by the engine against
+ * everything except the job itself. Keeps the current mechanic if they're
+ * free, otherwise takes the next option; same savepoint/retry logic as
+ * bookAppointment. Date/slot mirrors and customer notifications follow
+ * from the starts_at change (triggers).
+ */
+export async function moveAppointment(
+  db: Db,
+  input: { workshopId: string; jobId: string; startsAt: Date; actor: "staff" | "public" },
+  now: Date = new Date()
+): Promise<{ startsAt: Date; date: string; time: string; mechanicId: string; bayId: string | null }> {
+  const [job] = await db
+    .select()
+    .from(jobs)
+    .where(and(eq(jobs.id, input.jobId), eq(jobs.workshopId, input.workshopId)));
+  if (!job || job.status === "storniert" || job.status === "fertig" || job.status === "abgeholt") {
+    throw new JobNotMovableError();
+  }
+  const serviceIds = (
+    await db.select({ id: jobServices.serviceId }).from(jobServices).where(eq(jobServices.jobId, job.id))
+  ).map((r) => r.id);
+  const catalog = await loadServices(db, input.workshopId, { ids: serviceIds });
+  if (catalog.length === 0 || catalog.length !== serviceIds.length) throw new UnknownServiceError();
+  const req = computeRequirements(catalog);
+
+  const utcDate = utcToZoned(input.startsAt, "UTC").date;
+  const ctx = await loadSchedulingContext(db, input.workshopId, addDays(utcDate, -1), addDays(utcDate, 1));
+  ctx.busy = ctx.busy.filter((b) => b.jobId !== job.id);
+  if (input.actor === "staff") {
+    ctx.minLeadMinutes = 0;
+    ctx.bookingHorizonDays = 365;
+  }
+  const slot = findSlotAt(ctx, req, input.startsAt, now);
+  if (!slot) throw new SlotUnavailableError();
+  const options = [...slot.options].sort(
+    (a, b) => Number(b.mechanicId === job.mechanicId) - Number(a.mechanicId === job.mechanicId)
+  );
+
+  return db.transaction(async (tx) => {
+    for (const option of options) {
+      try {
+        await tx.transaction(async (sp) =>
+          sp
+            .update(jobs)
+            .set({ startsAt: input.startsAt, mechanicId: option.mechanicId, bayId: option.bayId })
+            .where(eq(jobs.id, job.id))
+        );
+        return { startsAt: input.startsAt, date: slot.date, time: slot.time, ...option };
+      } catch (err) {
+        if (isBookingConflict(err)) continue;
+        throw err;
+      }
+    }
+    throw new SlotUnavailableError();
+  });
 }

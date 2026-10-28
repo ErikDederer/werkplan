@@ -7,6 +7,8 @@ import {
   ClipboardList,
   Gauge,
   Inbox,
+  Megaphone,
+  MessageSquareText,
   Tags,
   Users,
   Warehouse,
@@ -23,6 +25,13 @@ const NAV_GROUPS = [
       { href: "/auslastung", label: "Auslastung", icon: Gauge },
       { href: "/auftraege", label: "Aufträge", icon: ClipboardList },
       { href: "/anfragen", label: "Anfragen", icon: Inbox },
+    ],
+  },
+  {
+    label: "Kommunikation",
+    items: [
+      { href: "/nachrichten", label: "Nachrichten", icon: MessageSquareText },
+      { href: "/kampagnen", label: "Kampagnen", icon: Megaphone },
     ],
   },
   {

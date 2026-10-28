@@ -15,6 +15,23 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import type {
+  CampaignKind,
+  Channel,
+  NotificationEvent,
+  NotificationStatus,
+} from "@/lib/notifications/events";
+
+/** Event-specific data stored with a notification. */
+export type NotificationPayload = {
+  startsAt?: string;
+  previousStartsAt?: string;
+  season?: "spring" | "autumn";
+  huDate?: string;
+  lastServiceDate?: string;
+  serviceSlug?: string;
+  campaignRunId?: string;
+};
 
 /**
  * Typed mirror of the database schema for Drizzle queries. The source of
@@ -256,6 +273,11 @@ export const customers = pgTable("customers", {
   preferredLanguage: text("preferred_language").notNull().default("de"),
   noShowCount: integer("no_show_count").notNull().default(0),
   notes: text("notes"),
+  /** Channels unsubscribed via one-click link; override consent. */
+  optedOutChannels: text("opted_out_channels")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -278,6 +300,9 @@ export const vehicles = pgTable("vehicles", {
   firstRegistration: date("first_registration", { mode: "string" }),
   nextHuDate: date("next_hu_date", { mode: "string" }),
   mileageKm: integer("mileage_km"),
+  // Last maintenance (updated when an Inspektion/Ölwechsel job is finished).
+  lastServiceDate: date("last_service_date", { mode: "string" }),
+  lastServiceKm: integer("last_service_km"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -382,6 +407,11 @@ export const jobs = pgTable("jobs", {
   }),
   source: text("source").$type<JobSource>().notNull().default("manual"),
   createdByAi: boolean("created_by_ai").notNull().default(false),
+
+  // Vehicle at the workshop (set explicitly or when work starts).
+  checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+  // Customer confirmed via the reminder link; reset when the job moves.
+  customerConfirmedAt: timestamp("customer_confirmed_at", { withTimezone: true }),
 
   notes: text("notes"),
 
@@ -515,5 +545,82 @@ export const aiMessages = pgTable("ai_messages", {
   // Exact Messages API content blocks, replayed unchanged on the next turn.
   content: jsonb("content").notNull(),
   displayText: text("display_text"),
+  createdAt: createdAt(),
+});
+
+// ---------------------------------------------------------------------------
+// Customer communication (phase 3)
+// ---------------------------------------------------------------------------
+
+export const notificationTemplates = pgTable("notification_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  event: text("event").notNull(),
+  channel: text("channel").$type<"email" | "sms">().notNull(),
+  language: text("language").$type<"de" | "en">().notNull(),
+  subject: text("subject"),
+  body: text("body").notNull(),
+  updatedBy: uuid("updated_by"),
+  updatedAt: updatedAt(),
+});
+
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id, { onDelete: "set null" }),
+  event: text("event").$type<NotificationEvent>().notNull(),
+  dedupeKey: text("dedupe_key").notNull(),
+  status: text("status").$type<NotificationStatus>().notNull().default("queued"),
+  scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull().defaultNow(),
+  channel: text("channel").$type<Channel>(),
+  language: text("language"),
+  recipient: text("recipient"),
+  subject: text("subject"),
+  body: text("body"),
+  provider: text("provider"),
+  providerMessageId: text("provider_message_id"),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  skipReason: text("skip_reason"),
+  payload: jsonb("payload").$type<NotificationPayload>().notNull().default({}),
+  lockedAt: timestamp("locked_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  clickedAt: timestamp("clicked_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const notificationTranslations = pgTable(
+  "notification_translations",
+  {
+    workshopId: uuid("workshop_id")
+      .notNull()
+      .references(() => workshops.id, { onDelete: "cascade" }),
+    sourceHash: text("source_hash").notNull(),
+    language: text("language").notNull(),
+    subject: text("subject"),
+    body: text("body").notNull(),
+    model: text("model"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.workshopId, t.sourceHash, t.language] })]
+);
+
+export const campaignRuns = pgTable("campaign_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  campaign: text("campaign").$type<CampaignKind>().notNull(),
+  trigger: text("trigger").$type<"schedule" | "manual">().notNull(),
+  audience: integer("audience").notNull().default(0),
+  enqueued: integer("enqueued").notNull().default(0),
+  triggeredBy: uuid("triggered_by"),
   createdAt: createdAt(),
 });

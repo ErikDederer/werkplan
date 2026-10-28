@@ -12,4 +12,12 @@ if [ -z "$SUPABASE_DB_URL_MIGRATE" ]; then
   echo "SUPABASE_DB_URL_MIGRATE ist nicht gesetzt (siehe .env.example)." >&2
   exit 1
 fi
+# Sync tools (iCloud "file 2.sql") create copies with the same version
+# number; the CLI would treat them as separate migrations.
+dupes=$(find supabase/migrations -name '* [0-9].sql')
+if [ -n "$dupes" ]; then
+  echo "Doppelte Migrationsdateien gefunden, bitte entfernen:" >&2
+  echo "$dupes" >&2
+  exit 1
+fi
 exec supabase db push --db-url "$SUPABASE_DB_URL_MIGRATE" "$@"

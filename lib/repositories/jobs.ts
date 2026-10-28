@@ -39,6 +39,8 @@ export function toJob(row: typeof jobs.$inferSelect): Job {
     vehicleId: row.vehicleId,
     source: row.source,
     createdByAi: row.createdByAi,
+    checkedInAt: row.checkedInAt?.toISOString() ?? null,
+    customerConfirmedAt: row.customerConfirmedAt?.toISOString() ?? null,
     notes: row.notes,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -205,6 +207,18 @@ export async function updateJobStatus(
 }
 
 /** Moving date/slot without touching starts_at lets the DB trigger recompute it in workshop time. */
+export async function checkInJob(id: string): Promise<Job> {
+  const { db, workshopId } = await getStaffScope();
+  // Only the first check-in counts (and notifies the customer).
+  await db
+    .update(jobs)
+    .set({ checkedInAt: new Date() })
+    .where(and(eq(jobs.id, id), eq(jobs.workshopId, workshopId), sql`${jobs.checkedInAt} is null`));
+  const job = await getJob(id);
+  if (!job) throw new Error("Auftrag nicht gefunden.");
+  return job;
+}
+
 export async function rescheduleJob(
   id: string,
   date: string,

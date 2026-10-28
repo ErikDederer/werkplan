@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import {
   addJobPart,
   assignMechanic,
+  checkInJob,
   getJob,
   removeJobPart,
   rescheduleJob,
@@ -17,6 +18,7 @@ import type { Job, JobPart, JobStatus, PartStatus } from "@/lib/repositories/typ
 import { newJobSchema, type NewJobValues } from "@/lib/validations/job";
 import { isOverlapError, OVERLAP_MESSAGE } from "@/lib/db/errors";
 import { getStaffScope } from "@/lib/db/staff-client";
+import { dispatchSoon } from "@/lib/notifications/dispatch-soon";
 import {
   bookAppointment,
   SlotUnavailableError,
@@ -31,6 +33,13 @@ function revalidateJobViews() {
   revalidatePath("/kalender");
   revalidatePath("/auftraege");
   revalidatePath("/auslastung");
+}
+
+/** Job changes may have queued customer messages (DB triggers): send them now. */
+async function afterCustomerVisibleChange() {
+  revalidateJobViews();
+  const { workshopId } = await getStaffScope();
+  dispatchSoon(workshopId);
 }
 
 export async function createJobAction(
@@ -78,7 +87,7 @@ export async function createJobAction(
   }
   if (!job) return { ok: false, message: "Auftrag konnte nicht angelegt werden." };
 
-  revalidateJobViews();
+  await afterCustomerVisibleChange();
   return { ok: true, data: job };
 }
 
@@ -89,7 +98,7 @@ export async function updateJobStatusAction(
   await requireStaff();
   try {
     const job = await updateJobStatus(jobId, status);
-    revalidateJobViews();
+    await afterCustomerVisibleChange();
     return { ok: true, data: job };
   } catch (err) {
     console.error("[updateJobStatusAction]", err);
@@ -105,12 +114,25 @@ export async function rescheduleJobAction(
   await requireStaff();
   try {
     const job = await rescheduleJob(jobId, date, slot);
-    revalidateJobViews();
+    await afterCustomerVisibleChange();
     return { ok: true, data: job };
   } catch (err) {
     if (isOverlapError(err)) return { ok: false, message: OVERLAP_MESSAGE };
     console.error("[rescheduleJobAction]", err);
     return { ok: false, message: "Termin konnte nicht verschoben werden." };
+  }
+}
+
+/** "Fahrzeug angenommen": the car is at the workshop; the customer is told. */
+export async function checkInJobAction(jobId: string): Promise<ActionResult<Job>> {
+  await requireStaff();
+  try {
+    const job = await checkInJob(jobId);
+    await afterCustomerVisibleChange();
+    return { ok: true, data: job };
+  } catch (err) {
+    console.error("[checkInJobAction]", err);
+    return { ok: false, message: "Annahme konnte nicht gespeichert werden." };
   }
 }
 

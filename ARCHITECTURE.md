@@ -115,12 +115,46 @@ German summary, language, original transcript) and in Anfragen
 ("Rückrufwünsche aus dem KI-Chat"). Conversations are deleted after 90 days,
 the demo workshop's nightly.
 
+## Customer messages (`lib/notifications/`)
+
+```
+jobs trigger / campaign run ─▶ notifications (queued, dedupe_key)
+pg_cron (every minute, only if due) ─pg_net─▶ POST /api/internal/notifications/dispatch
+server actions ─after()─▶ dispatchSoon()        ─▶ dispatchDueNotifications()
+   claim (FOR UPDATE SKIP LOCKED) · still valid? · quiet hours · consent/channel
+   render (template override → built-in DE/EN → AI translation) · adapter.send
+   → sent | skipped (reason) | failed | retry with backoff
+```
+
+- `events.ts` / `policy.ts` — event rules, channel choice by consent and
+  opt-out, quiet hours, retry backoff (pure, unit-tested).
+- `templates.ts` / `render.ts` / `translate.ts` — DE/EN templates with
+  language-neutral placeholders; other languages translated from the German
+  template by Claude (template text only), cached in
+  `notification_translations`.
+- `channels/` — Resend, Twilio, WhatsApp Cloud API, mock; `getAdapter()`
+  picks real providers only for `deliveryMode = live` with credentials.
+- `links.ts` — compact HMAC tokens for `/t/[token]` (confirm, move, cancel),
+  `/u/[token]` (+ RFC 8058 POST `/api/public/unsubscribe/[token]`) and
+  `/r/[token]` (click tracking → booking page or Google review).
+- `campaigns.ts` / `campaign-rules.ts` — HU, tyre season and service
+  audiences, reachability, idempotent runs (`campaign_runs`), daily via
+  `/api/internal/campaigns/run`.
+
+WerkPlan: Nachrichten (Postausgang with stats, Vorlagen, Einstellungen),
+Kampagnen, and in the job drawer check-in, customer confirmation and the
+messages per job. The mobile app checks vehicles in and shows the same
+information to the Meister.
+
 ## Demo data and reset
 
 `demo_admin.reset_werkplan_demo()` seeds "Autowerkstatt Nord" (18 services,
 5 mechanics with shifts and absences, 6 bays, 24 customers with 30
 vehicles, ~140 jobs around today, 3 open requests) deterministically and
 within the scheduling rules. `npm run db:seed` and the nightly pg_cron job
-(02:00 UTC) call the same function. Mechanic ids are fixed so mobile logins
+(02:00 UTC) call the same function; it wraps the core seed with
+notification triggers silenced, re-applies the demo's communication settings
+(always simulated delivery) and seeds service history, a message log,
+consents and campaign runs. Mechanic ids are fixed so mobile logins
 survive resets. The pre-demo data is preserved in schema `archive_20261026`
 (not exposed) and git tag `pre-demo-2026-10-26`.

@@ -50,6 +50,12 @@ die Demo-Werkstatt):
 | `ANTHROPIC_MODEL` | KI-Assistent | Standard `claude-sonnet-5-5` |
 | `AI_EFFORT` | KI-Assistent | `low` \| `medium` \| `high`, Standard `medium` |
 | `AI_DAILY_MESSAGE_LIMIT` | Kostenbremse | Nachrichten pro Werkstatt und Tag, Standard 1500 |
+| `APP_URL` | Kundenlinks | öffentliche WerkPlan-URL, z. B. `https://werkplan.vercel.app` |
+| `LINK_SIGNING_SECRET` | Kundenlinks | Pflicht in Produktion; Wechsel entwertet alle Links |
+| `CRON_SECRET` | `/api/internal/*` | gleicher Wert in Supabase Vault (`scripts/set-cron-secrets.ts`) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | E-Mail-Versand | leer → simuliert |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` / `TWILIO_FROM` | SMS-Versand | leer → simuliert |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` | WhatsApp-Versand | leer → simuliert; Vorlage bei Meta freigeben |
 
 Zugriff auf das Dashboard erhält, wer in `workshop_members` als `owner` oder
 `meister` eingetragen ist. Keine öffentliche Registrierung. Geheimnisse liegen
@@ -60,8 +66,11 @@ nur in Server-Umgebungsvariablen; kein Schlüssel hat ein `NEXT_PUBLIC_`-Präfix
 - `npm run dev` / `npm run build` / `npm run lint`
 - `npm test` — Unit-Tests (Slot-Engine inkl. Sommerzeit, Anforderungen,
   Auth-Policy, Formatierung, Feature-Flags)
-- `npm run test:int` — Integrationstest gegen die Demo-Datenbank: vier
-  parallele Buchungen desselben Slots → genau eine gewinnt (räumt auf)
+- `npm run test:int` — Integrationstests gegen die Demo-Datenbank (räumen auf):
+  parallele Buchungen desselben Slots → genau eine gewinnt; KI-Chat bucht auf
+  Türkisch; Nachrichtenfluss von der Buchung über Erinnerungslink
+  (bestätigen/verschieben/absagen), Annahme und „Fertig“ bis zur Abmeldung;
+  Kampagnenlauf ist idempotent
 - `npm run eval:chat` — Sprach- und Grenz-Szenarien des KI-Assistenten gegen das
   echte Modell (de, tr, ru, uk, pl, ar, Sprachwechsel, Sicherheitsfall;
   braucht `ANTHROPIC_API_KEY`, schreibt nichts, kostet wenige Cent)
@@ -110,6 +119,37 @@ nur in Server-Umgebungsvariablen; kein Schlüssel hat ein `NEXT_PUBLIC_`-Präfix
    Telefonnummer und übergibt; in WerkPlan unter **Anfragen →
    Rückrufwünsche aus dem KI-Chat** mit Grund, Zusammenfassung und
    „Erledigt“.
+
+## Demo Phase 3: Kundennachrichten und Kampagnen (4 Minuten)
+
+Alle Nachrichten der Demo-Werkstatt werden simuliert und erscheinen
+vollständig im **Postausgang** – es wird niemand angeschrieben.
+
+1. **Website**: einen Termin buchen (eigene E-Mail-Adresse angeben). In
+   WerkPlan → **Nachrichten → Postausgang** steht nach wenigen Sekunden die
+   Terminbestätigung mit vollem Text; die Erinnerung ist für 24 h vorher
+   geplant (Filter „Geplant“).
+2. Den Link „Termin bestätigen, verschieben oder absagen“ aus dem Text
+   öffnen (ohne Login): **Bestätigen** → im Kalender erscheint am Auftrag ein
+   grünes Kalendersymbol. **Verschieben** → freie Zeiten derselben Leistung;
+   neue Zeit wählen → Auftrag zieht im Kalender um, „Termin verschoben“ geht
+   raus, die alte Erinnerung wird verworfen.
+3. **Mobile-App** als Mechaniker: im eigenen Auftrag „Fahrzeug angenommen“,
+   dann Status „Fertig“ → im Postausgang „Fahrzeug angenommen“ und
+   „Abholbereit“ per SMS (sofern der Kunde eingewilligt hat, sonst E-Mail).
+   Nach „Abgeholt“ folgt 2 h später die Bitte um eine Google-Bewertung.
+4. **Mehrsprachig**: Postausgang nach „Erinnerung“ filtern → Kunden mit
+   Türkisch, Ukrainisch, Russisch … erhalten den Text automatisch übersetzt
+   (nur die Vorlage geht an die KI, Kundendaten werden danach eingesetzt).
+5. **Vorlagen**: z. B. „Abholbereit“ auf Deutsch anpassen, Platzhalter per
+   Klick einfügen, Vorschau rechts; SMS-Länge wird mitgezählt.
+6. **Kampagnen**: HU-Erinnerung, Herbst-Reifenwechsel und fällige
+   Inspektion mit Zielgruppe („fällig“ vs. „mit Einwilligung erreichbar“),
+   Erfolg der letzten 90 Tage (geklickt, gebucht, Umsatz ab …) und
+   „Jetzt senden“ – zweimal senden schreibt niemanden doppelt an.
+7. **Abmelden**: Link „Benachrichtigungen abbestellen“ aus einer Nachricht →
+   ein Klick, Einwilligung mit Zeitstempel widerrufen; weitere SMS gehen an
+   diesen Kunden nicht mehr raus.
 
 ## Struktur
 

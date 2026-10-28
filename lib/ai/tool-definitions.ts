@@ -25,9 +25,13 @@ export const TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = [
       required: ["query", "category"],
       properties: {
         query: { ...nullableString, description: "German keywords, or null for all services." },
+        // A nullable enum must be an anyOf: the API rejects enum combined
+        // with a type array.
         category: {
-          type: ["string", "null"],
-          enum: ["wartung", "reifen", "bremsen", "pruefung", "klima", "diagnose", "motor", "fahrwerk", "elektrik", "karosserie", null],
+          anyOf: [
+            { type: "string", enum: ["wartung", "reifen", "bremsen", "pruefung", "klima", "diagnose", "motor", "fahrwerk", "elektrik", "karosserie"] },
+            { type: "null" },
+          ],
           description: "Optional category filter.",
         },
       },

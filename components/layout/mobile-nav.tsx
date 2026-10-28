@@ -14,8 +14,8 @@ const NAV_ITEMS = [
   { href: "/mehr", label: "Mehr", icon: Menu },
 ] as const;
 
-// Master-data pages live behind "Mehr" on small screens.
-const MORE_PATHS = ["/mehr", "/kunden", "/leistungen", "/ressourcen"];
+// Master-data and communication pages live behind "Mehr" on small screens.
+const MORE_PATHS = ["/mehr", "/kunden", "/leistungen", "/ressourcen", "/nachrichten", "/kampagnen"];
 
 export function MobileNav() {
   const pathname = usePathname();

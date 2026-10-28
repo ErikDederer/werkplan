@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { getCustomerTranscript, handleChatMessage } from "@/lib/ai/chat-service";
 import { aiConfig } from "@/lib/ai/config";
+import { dispatchSoon } from "@/lib/notifications/dispatch-soon";
 import {
   ApiError,
   authenticateSite,
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
       ip: clientIp(request),
       ...parsed.data,
     });
+    if (reply.status === "booked") dispatchSoon(workshop.id);
     return Response.json(reply, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return errorResponse(err);

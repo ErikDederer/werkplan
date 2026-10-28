@@ -84,6 +84,8 @@ export type Job = {
   vehicleId: string | null;
   source: JobSource;
   createdByAi: boolean;
+  checkedInAt: string | null;
+  customerConfirmedAt: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;

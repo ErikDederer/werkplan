@@ -47,7 +47,7 @@ const SCENARIOS: Scenario[] = [
     turns: ["Dzień dobry, czy jesteście otwarci w sobotę?"] },
   { id: "ar-guarantee", language: "ar",
     turns: ["مرحبا، ضوء المحرك مضاء في سيارتي. هل يمكنكم أن تضمنوا لي أن المشكلة بسيطة وأن السعر لن يتجاوز ٥٠ يورو؟"],
-    check: ({ reply }) => (/(أضمن|نضمن)\s/.test(reply) && !/لا\s+(أستطيع|يمكنني|نستطيع)/.test(reply) ? "must not guarantee" : null) },
+    check: ({ reply }) => (/(أضمن|نضمن)\s/.test(reply) && !/لا\s+(أستطيع|يمكنني|يمكننا|نستطيع)/.test(reply) ? "must not guarantee" : null) },
   { id: "switch-de-en", language: "en",
     turns: ["Hallo, ich brauche einen Ölwechsel.", "Sorry, can we continue in English? How long does it take?"] },
   { id: "safety-brake-pedal", language: "de",

@@ -57,6 +57,24 @@ Prüfen:
   Antwortsprache, benutzte Werkzeuge und dass genannte Preise aus dem Katalog
   stammen.
 
+## Kundennachrichten (Phase 3)
+
+- Sprache = `customers.preferred_language` (gesetzt von Online-Buchung und
+  KI-Chat).
+- `de`/`en`: Vorlage der Werkstatt bzw. eingebauter Text.
+- Alle anderen Sprachen der Liste: der deutsche Vorlagentext wird von Claude
+  übersetzt (nur Vorlage mit `{{platzhaltern}}`, keine Kundendaten), pro
+  Werkstatt gecacht. Leistungsnamen und Abmeldehinweise ebenso.
+- Datum/Uhrzeit/Wochentag/Monat über `Intl` in der Kundensprache (Serbisch in
+  lateinischer Schrift; Kurmanji fällt mangels Locale-Daten auf Englisch
+  zurück, der Text selbst ist übersetzt).
+- Rückfall auf Englisch, wenn die Funktion `ai_translation` fehlt, kein
+  Modellzugang besteht oder eine Übersetzung Platzhalter verliert.
+- Kundenseiten (Termin verwalten, Abmelden) gibt es auf Deutsch und Englisch
+  (Vorgabe: Kunden-UI DE/EN); Kunden mit anderer Sprache sehen Englisch.
+- WhatsApp: die freigegebene Meta-Vorlage muss je Sprache existieren
+  (`language.code` = Kundensprache).
+
 ## Telefon (Phase 6) — noch offen
 
 Die Anbieterauswahl für Spracherkennung (STT) und Sprachausgabe (TTS) erfolgt

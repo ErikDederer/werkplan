@@ -124,3 +124,29 @@ test("settings: partial notification settings keep defaults; a broken FAQ doesn'
   assert.deepEqual(broken.faq, []);
   assert.equal(broken.notifications.deliveryMode, "mock");
 });
+
+import { activeTyreSeason, nextTyreSeasonStart, serviceDue } from "../lib/notifications/campaign-rules";
+
+const tyres = { enabled: true, springStart: "03-20", autumnStart: "10-05", windowDays: 28, serviceSlug: "reifenwechsel", channels: ["email" as const] };
+
+test("tyre season windows and the next start", () => {
+  assert.deepEqual(activeTyreSeason("2026-10-28", tyres), { season: "autumn", start: "2026-10-05", end: "2026-11-01" });
+  assert.equal(activeTyreSeason("2026-11-02", tyres), null);
+  assert.equal(activeTyreSeason("2026-03-20", tyres)?.season, "spring");
+  assert.deepEqual(nextTyreSeasonStart("2026-11-02", tyres), { season: "spring", start: "2027-03-20", end: "2027-04-16" });
+  assert.equal(nextTyreSeasonStart("2026-05-01", tyres).start, "2026-10-05");
+});
+
+test("service due by time (two weeks early), by estimated km, never without history", () => {
+  const cfg = { intervalMonths: 12, intervalKm: 15_000 };
+  assert.deepEqual(serviceDue({ lastServiceDate: null, lastServiceKm: null, mileageKm: 90_000, mileageDate: "2026-10-01" }, "2026-10-28", cfg),
+    { due: false, reason: null, estimatedKmSince: null });
+  assert.equal(serviceDue({ lastServiceDate: "2025-11-10", lastServiceKm: null, mileageKm: null, mileageDate: null }, "2026-10-28", cfg).reason, "time");
+  assert.equal(serviceDue({ lastServiceDate: "2025-12-01", lastServiceKm: null, mileageKm: null, mileageDate: null }, "2026-10-28", cfg).due, false);
+  // 12,000 km in 5 months → ~28,800 km/year: due by km after 7 months.
+  const km = serviceDue({ lastServiceDate: "2026-03-01", lastServiceKm: 40_000, mileageKm: 52_000, mileageDate: "2026-08-01" }, "2026-10-28", cfg);
+  assert.equal(km.reason, "km");
+  assert.ok(km.estimatedKmSince! > 18_000 && km.estimatedKmSince! < 20_000, String(km.estimatedKmSince));
+  // No usable reading → German average (13,000/yr): not due after 8 months.
+  assert.equal(serviceDue({ lastServiceDate: "2026-02-28", lastServiceKm: 40_000, mileageKm: 40_000, mileageDate: "2026-02-28" }, "2026-10-28", cfg).due, false);
+});

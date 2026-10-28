@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusBadge } from "@/components/status/status-badge";
+import { JobConversation } from "@/components/ai/job-conversation";
 import { cn } from "@/lib/utils";
 import { addDaysISO, formatFullDayLabel, todayISO } from "@/lib/domain/calendar";
 import { PART_STATUS_TONE } from "@/lib/domain/status-styles";
@@ -128,6 +129,8 @@ export function JobDrawer({
               {job.customerPhone}
             </a>
           </section>
+
+          {job.createdByAi && <JobConversation key={job.id} jobId={job.id} />}
 
           <section>
             <p className="mb-1.5 text-sm font-medium">Fahrzeug</p>

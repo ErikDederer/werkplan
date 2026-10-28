@@ -113,3 +113,55 @@ Die App spricht direkt mit Supabase (RLS) und hat keinen Zugriff auf die TypeScr
 Angenommene Anfragen landen unzugewiesen im Pool; die DB verhindert trotzdem Überschneidungen,
 sobald ein Mechaniker gesetzt wird. Mit der Mobile-API in Phase 4 (Befunde, Sprachnotizen)
 nimmt auch die App über WerkPlan an.
+
+---
+
+## 13. Der KI-Assistent läuft in WerkPlan, nicht auf der Website
+
+`lib/ai/` (Modellzugang, Werkzeuge, Prompt, Ablauf, Audit) lebt im Backend; die
+Website reicht Nachrichten nur über `/api/chat` → `POST /api/public/v1/chat`
+durch. Die Werkzeuge rufen dieselbe Slot-Engine und denselben Buchungsservice
+wie die Online-Buchung auf, also gelten für Chat, Formular und später Telefon
+dieselben Regeln. API-Schlüssel bleiben serverseitig.
+
+## 14. Gesprächsverlauf: nur anhängen, exakt wiederholen
+
+`ai_messages.content` speichert die Inhaltsblöcke der Messages API unverändert
+(auch Thinking-, Fallback- und Tool-Blöcke) und schickt sie im nächsten Zug
+genau so zurück. Spätere Bearbeitungen der Historie würden Thinking-Blöcke
+entwerten (Preserved Thinking). Ein durch `max_tokens` abgeschnittener
+`tool_use` wird nicht gespeichert, weil ihm das Ergebnis fehlen würde.
+
+## 15. Datenverarbeitung in der EU
+
+Die erste Anthropic-API bietet bei `inference_geo` nur `us` und `global`, also
+keine EU-Region. Deshalb ist das Modell hinter `ChatModel` gekapselt: Für eine
+Werkstatt mit strikter EU-Anforderung kommt eine Implementierung über Amazon
+Bedrock (eu-central-1) oder Google Vertex AI (europe-west) dazu, ohne den Rest
+zu ändern. Bis dahin: Datenminimierung im Prompt (nur die laufende
+Kundennachricht, keine fremden Kundendaten, keine Abfrage bestehender
+Buchungen), PII-Maskierung im Audit-Log, Löschung der Verläufe nach 90 Tagen,
+Hinweis im Widget vor dem ersten Satz.
+
+## 16. Grenzen des Assistenten werden im Code erzwungen, nicht nur im Prompt
+
+Der Prompt verbietet erfundene Leistungen, Preise und Zeiten; der Server prüft
+trotzdem: Leistungs-IDs gegen den Katalog, Startzeit gegen die Slot-Engine,
+`customer_confirmed` muss `true` sein, Übergabe braucht Telefon oder E-Mail.
+Werkzeugeingaben laufen durch zod; Fehler gehen als `is_error` an das Modell.
+Grenzen pro Zug (6 Werkzeugrunden), pro Gespräch (30 Nachrichten), pro IP und
+pro Werkstatt und Tag (Kostenbremse).
+
+## 17. Offline-Modell statt Mock-KI
+
+Ohne `ANTHROPIC_API_KEY` antwortet ein Offline-Modell, das ehrlich sagt, dass
+es nicht verbunden ist, und auf Formular und Telefon verweist. Eine
+regelbasierte „Fake-KI“ würde Kunden täuschen. Tests nutzen ein Skript-Modell
+mit festgelegten Werkzeugaufrufen.
+
+## 18. Überlappungs-Deadlocks zählen als vergebener Termin
+
+Zwei gleichzeitige Buchungen mit überlappenden Zeiträumen können im
+Exclusion-Constraint aufeinander warten; Postgres bricht eine davon mit
+`40P01` ab. `bookAppointment()` behandelt das wie `23P01` und versucht die
+nächste Option. Gefunden durch den Integrationstest.

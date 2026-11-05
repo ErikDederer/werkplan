@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, FileText, Megaphone, PhoneCall, MessageSquareText, Tags, Users, Warehouse } from "lucide-react";
+import { ChevronRight, FileText, Megaphone, PhoneCall, ShieldCheck, MessageSquareText, Tags, Users, Warehouse } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Mehr",
@@ -18,6 +18,7 @@ const LINKS = [
   { href: "/kunden", label: "Kunden & Fahrzeuge", text: "Kontakte, Fahrzeuge, HU-Termine", icon: Users },
   { href: "/leistungen", label: "Leistungen", text: "Katalog mit Dauer und Preisen", icon: Tags },
   { href: "/ressourcen", label: "Ressourcen", text: "Mechaniker, Arbeitsplätze, Öffnungszeiten", icon: Warehouse },
+  { href: "/einstellungen", label: "Storno & Anzahlung", text: "Stornobedingungen, Anzahlungen, Nichterscheinen", icon: ShieldCheck },
 ];
 
 function LinkList({ links }: { links: typeof LINKS }) {

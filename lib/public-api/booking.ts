@@ -10,6 +10,8 @@ import { computeRequirements } from "@/lib/scheduling/requirements";
 import { addDays, utcToZoned } from "@/lib/scheduling/time";
 import { ApiError } from "./auth";
 import { confirmScan } from "@/lib/documents/scan";
+import { requireDepositFor } from "@/lib/deposits/service";
+import { featuresOf } from "@/lib/workshops/features";
 
 /** Bump when the consent wording on the website changes (stored per consent). */
 export const CONSENT_VERSION = "de-2026-10";
@@ -57,6 +59,8 @@ export type PublicBookingResult = {
   services: { nameDe: string; nameEn: string }[];
   /** Server-side only (AI tools link the conversation); stripped from API responses. */
   internal?: { jobId: string; customerId: string };
+  /** Deposit due for this booking (phase 7); the link also goes out by e-mail/SMS. */
+  deposit?: { amountCents: number; payUrl: string } | null;
 };
 
 /**
@@ -170,8 +174,13 @@ export async function createPublicBooking(
         customerId: booked.customerId,
       }).catch((err) => console.error("[booking] scan link failed", err));
     }
+    const deposit = await requireDepositFor(db, workshop, await featuresOf(db, workshop), booked.jobId).catch((err) => {
+      console.error("[booking] deposit failed", err);
+      return null;
+    });
     return {
       ...result(row.id, "booked"),
+      deposit,
       endsAt: booked.endsAt.toISOString(),
       internal: { jobId: booked.jobId, customerId: booked.customerId },
     };

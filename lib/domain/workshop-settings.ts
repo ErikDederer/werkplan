@@ -26,6 +26,7 @@ export const notificationSettingsSchema = z.object({
       review_request: eventSettingSchema.default({ enabled: true, channels: ["email", "sms"] }),
       approval_request: eventSettingSchema.default({ enabled: true, channels: ["sms", "whatsapp", "email"] }),
       phone_chat_link: eventSettingSchema.default({ enabled: true, channels: ["sms"] }),
+      deposit_request: eventSettingSchema.default({ enabled: true, channels: ["email", "sms"] }),
     })
     .default({
       booking_confirmation: { enabled: true, channels: ["email", "sms"] },
@@ -37,6 +38,7 @@ export const notificationSettingsSchema = z.object({
       review_request: { enabled: true, channels: ["email", "sms"] },
       approval_request: { enabled: true, channels: ["sms", "whatsapp", "email"] },
       phone_chat_link: { enabled: true, channels: ["sms"] },
+      deposit_request: { enabled: true, channels: ["email", "sms"] },
     }),
 });
 
@@ -59,6 +61,25 @@ export const phoneSettingsSchema = z.object({
 });
 
 export type PhoneSettings = z.infer<typeof phoneSettingsSchema>;
+
+export const cancellationPolicySchema = z.object({
+  freeCancellationHours: z.number().int().min(0).max(168),
+  textDe: z.string().max(600),
+  textEn: z.string().max(600),
+});
+
+/** Deposits (phase 7). Amounts per service are on the service. */
+export const depositSettingsSchema = z.object({
+  /** 'mock' = simulated checkout (demo), 'live' = Stripe if configured. */
+  mode: z.enum(["mock", "live"]).default("live"),
+  /** Customers with at least this many no-shows pay a deposit on every online booking. */
+  noShowThreshold: z.number().int().min(1).max(10).default(2),
+  noShowDepositCents: z.number().int().min(0).max(100_000).default(3000),
+  /** Shown to the customer; the booking is not cancelled automatically. */
+  payWithinHours: z.number().int().min(1).max(168).default(48),
+});
+
+export type DepositSettings = z.infer<typeof depositSettingsSchema>;
 
 /** Revenue campaigns (phase 3, plan feature "campaigns"). */
 export const campaignSettingsSchema = z.object({
@@ -108,13 +129,7 @@ export type CampaignSettings = z.infer<typeof campaignSettingsSchema>;
  */
 export const workshopSettingsSchema = z.object({
   googleReviewUrl: z.url().optional(),
-  cancellationPolicy: z
-    .object({
-      freeCancellationHours: z.number().int().min(0).max(168),
-      textDe: z.string(),
-      textEn: z.string(),
-    })
-    .optional(),
+  cancellationPolicy: cancellationPolicySchema.optional(),
   faq: z
     .array(
       z.object({
@@ -131,6 +146,7 @@ export const workshopSettingsSchema = z.object({
   /** Scanned documents: images are deleted this many days after confirmation (phase 5). */
   documents: z.object({ retentionDays: z.number().int().min(1).max(365) }).default({ retentionDays: 30 }),
   phone: phoneSettingsSchema.default(phoneSettingsSchema.parse({})),
+  deposits: depositSettingsSchema.default(depositSettingsSchema.parse({})),
 });
 
 export type WorkshopSettings = z.infer<typeof workshopSettingsSchema>;
@@ -156,6 +172,7 @@ export function parseWorkshopSettings(raw: unknown): WorkshopSettings {
     campaigns: section(campaignSettingsSchema, obj.campaigns ?? {}, campaignSettingsSchema.parse({})),
     documents: section(base.documents, obj.documents ?? {}, { retentionDays: 30 }),
     phone: section(phoneSettingsSchema, obj.phone ?? {}, phoneSettingsSchema.parse({})),
+    deposits: section(depositSettingsSchema, obj.deposits ?? {}, depositSettingsSchema.parse({})),
   };
 }
 

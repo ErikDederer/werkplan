@@ -37,6 +37,10 @@ export type NotificationPayload = {
   phone?: string;
   language?: string;
   chatUrl?: string;
+  /** deposit_request */
+  depositId?: string;
+  /** Filled in at send time. */
+  depositCents?: number;
 };
 
 /**
@@ -258,6 +262,8 @@ export const services = pgTable("services", {
   requiredBayType: bayTypeEnum("required_bay_type"),
   requiredSkill: text("required_skill"),
   onlineBookable: boolean("online_bookable").notNull().default(true),
+  /** Deposit charged at online booking (phase 7), null = none. */
+  depositCents: integer("deposit_cents"),
   active: boolean("active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: createdAt(),
@@ -418,6 +424,8 @@ export const jobs = pgTable("jobs", {
   checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
   // Customer confirmed via the reminder link; reset when the job moves.
   customerConfirmedAt: timestamp("customer_confirmed_at", { withTimezone: true }),
+  // Staff marked "nicht erschienen" (status is 'storniert' then).
+  noShowAt: timestamp("no_show_at", { withTimezone: true }),
 
   notes: text("notes"),
 
@@ -785,4 +793,33 @@ export const phoneCalls = pgTable("phone_calls", {
   turns: integer("turns").notNull().default(0),
   startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
   endedAt: timestamp("ended_at", { withTimezone: true }),
+});
+
+// ---------------------------------------------------------------------------
+// Deposits (phase 7)
+// ---------------------------------------------------------------------------
+
+export type DepositStatus = "pending" | "paid" | "refund_pending" | "refunded" | "forfeited" | "cancelled";
+
+export const deposits = pgTable("deposits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  jobId: uuid("job_id")
+    .notNull()
+    .references(() => jobs.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  amountCents: integer("amount_cents").notNull(),
+  reason: text("reason").$type<"service" | "no_show_history">().notNull().default("service"),
+  status: text("status").$type<DepositStatus>().notNull().default("pending"),
+  provider: text("provider").$type<"stripe" | "mock">(),
+  checkoutSessionId: text("checkout_session_id"),
+  paymentRef: text("payment_ref"),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  refundedAt: timestamp("refunded_at", { withTimezone: true }),
+  forfeitedAt: timestamp("forfeited_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });

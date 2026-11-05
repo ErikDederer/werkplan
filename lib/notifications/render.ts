@@ -109,6 +109,10 @@ export function buildVars(input: MessageInput, language: string, serviceLabel: s
   else vars.buchungs_link = bookingUrl(workshop);
   if (payload.huDate) vars.hu_monat = fmt(new Date(`${payload.huDate}T12:00:00Z`), { month: "long", year: "numeric" });
   if (payload.lastServiceDate) vars.letzte_inspektion = plainDate(payload.lastServiceDate);
+  if (input.event === "deposit_request" && job && payload.depositId && payload.depositCents !== undefined) {
+    vars.anzahlung_link = links.deposit(payload.depositId, job.startsAt);
+    vars.anzahlung_betrag = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(payload.depositCents / 100);
+  }
   if (input.event === "approval_request" && job) {
     vars.freigabe_link = links.approval(job.id);
     vars.anzahl_befunde = String(payload.findingCount ?? 1);

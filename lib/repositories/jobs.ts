@@ -41,6 +41,7 @@ export function toJob(row: typeof jobs.$inferSelect): Job {
     createdByAi: row.createdByAi,
     checkedInAt: row.checkedInAt?.toISOString() ?? null,
     customerConfirmedAt: row.customerConfirmedAt?.toISOString() ?? null,
+    noShowAt: row.noShowAt?.toISOString() ?? null,
     notes: row.notes,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

@@ -220,7 +220,13 @@ export function createToolExecutor(ctx: {
           await audit("create_booking", "executed", input, { status: booked.status, date: booked.date, time: booked.time });
 
           return {
-            result: { status: booked.status, date: booked.date, time: booked.time, label_de: slotLabelDe(booked.date, booked.time), services: booked.services.map((s) => s.nameDe) },
+            result: {
+              status: booked.status, date: booked.date, time: booked.time, label_de: slotLabelDe(booked.date, booked.time),
+              services: booked.services.map((s) => s.nameDe),
+              deposit: booked.deposit
+                ? { amount_eur: booked.deposit.amountCents / 100, note_de: "Anzahlung nötig – der Zahlungslink kommt per E-Mail/SMS. Bei Absage innerhalb der kostenfreien Frist wird sie erstattet." }
+                : undefined,
+            },
             ui: { booking: { status: booked.status, date: booked.date, time: booked.time, services: booked.services.map((s) => s.nameDe) } },
             language: b.customer_language,
             status: "booked",

@@ -15,7 +15,7 @@ const NAV_ITEMS = [
 ] as const;
 
 // Master-data and communication pages live behind "Mehr" on small screens.
-const MORE_PATHS = ["/mehr", "/kunden", "/leistungen", "/ressourcen", "/nachrichten", "/kampagnen", "/kostenvoranschlaege", "/telefon"];
+const MORE_PATHS = ["/mehr", "/kunden", "/leistungen", "/ressourcen", "/nachrichten", "/kampagnen", "/kostenvoranschlaege", "/telefon", "/einstellungen"];
 
 export function MobileNav() {
   const pathname = usePathname();

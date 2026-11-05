@@ -42,6 +42,8 @@ export const PLACEHOLDERS = {
   freigabe_link: "Link: Zusatzarbeiten ansehen und freigeben",
   anzahl_befunde: "Anzahl der Positionen zur Freigabe",
   chat_link: "Link zum Chat in der Sprache des Anrufers",
+  anzahlung_betrag: "Betrag der Anzahlung",
+  anzahlung_link: "Link: Anzahlung bezahlen",
 } as const;
 
 export type Placeholder = keyof typeof PLACEHOLDERS;
@@ -65,6 +67,7 @@ export const TEMPLATE_PLACEHOLDERS: Record<TemplateKey, Placeholder[]> = {
   campaign_service: [...COMMON, "letzte_inspektion", "buchungs_link"],
   approval_request: [...COMMON, "freigabe_link", "anzahl_befunde"],
   phone_chat_link: ["werkstatt", "werkstatt_telefon", "chat_link"],
+  deposit_request: [...APPOINTMENT, "storno_stunden", "anzahlung_betrag", "anzahlung_link"],
 };
 
 export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
@@ -81,6 +84,7 @@ export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   campaign_service: "Kampagne Inspektion",
   approval_request: "Freigabe Zusatzarbeiten",
   phone_chat_link: "Chat-Link nach Anruf",
+  deposit_request: "Anzahlung anfordern",
 };
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATE_LABELS) as TemplateKey[];
@@ -580,7 +584,50 @@ Your team at {{werkstatt}}`,
       sms: { subject: null, body: "{{werkstatt}}: Thanks for your call. Write to us in your language here: {{chat_link}}" },
     },
   },
+  deposit_request: {
+    de: {
+      email: {
+        subject: "Anzahlung für Ihren Termin am {{datum}}",
+        body: `Guten Tag {{kunde}},
+
+für Ihren Termin ({{leistung}}) am {{wochentag}}, {{datum}} um {{uhrzeit}} Uhr bitten wir um eine Anzahlung von {{anzahlung_betrag}}. Sie wird mit der Rechnung verrechnet.
+
+Jetzt sicher bezahlen:
+{{anzahlung_link}}
+
+Bis {{storno_stunden}} Stunden vor dem Termin können Sie kostenfrei absagen – die Anzahlung erstatten wir dann vollständig. Bei späterer Absage oder Nichterscheinen behalten wir sie ein.
+
+Viele Grüße
+Ihr Team von {{werkstatt}}`,
+      },
+      sms: {
+        subject: null,
+        body: "{{werkstatt}}: Für Ihren Termin am {{datum}} um {{uhrzeit}} Uhr bitten wir um {{anzahlung_betrag}} Anzahlung (Erstattung bei Absage bis {{storno_stunden}} h vorher): {{anzahlung_link}}",
+      },
+    },
+    en: {
+      email: {
+        subject: "Deposit for your appointment on {{datum}}",
+        body: `Hello {{kunde}},
+
+for your appointment ({{leistung}}) on {{wochentag}}, {{datum}} at {{uhrzeit}} we kindly ask for a deposit of {{anzahlung_betrag}}. It will be deducted from your invoice.
+
+Pay securely now:
+{{anzahlung_link}}
+
+You can cancel free of charge up to {{storno_stunden}} hours before the appointment and we refund the deposit in full. If you cancel later or do not show up, the deposit is retained.
+
+Kind regards
+Your team at {{werkstatt}}`,
+      },
+      sms: {
+        subject: null,
+        body: "{{werkstatt}}: Please pay a {{anzahlung_betrag}} deposit for your appointment on {{datum}} at {{uhrzeit}} (refunded if you cancel {{storno_stunden}} h before): {{anzahlung_link}}",
+      },
+    },
+  },
 };
+
 
 
 

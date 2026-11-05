@@ -4,6 +4,7 @@ import type { Db } from "@/lib/db/client";
 import {
   communicationConsents,
   customers,
+  deposits,
   inspectionFindings,
   jobServices,
   jobs,
@@ -300,6 +301,15 @@ async function isOutdated(
       return job.status === "fertig" ? null : "outdated";
     case "phone_chat_link":
       return null;
+    case "deposit_request": {
+      if (job.status === "storniert") return "job_cancelled";
+      const [d] = row.payload.depositId
+        ? await db.select().from(deposits).where(eq(deposits.id, row.payload.depositId))
+        : [];
+      if (!d || d.status !== "pending") return "deposit_settled";
+      row.payload = { ...row.payload, depositCents: d.amountCents };
+      return null;
+    }
     case "approval_request": {
       if (job.status === "storniert") return "job_cancelled";
       const [open] = await db

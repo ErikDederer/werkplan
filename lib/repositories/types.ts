@@ -86,6 +86,8 @@ export type Job = {
   createdByAi: boolean;
   checkedInAt: string | null;
   customerConfirmedAt: string | null;
+  /** "Nicht erschienen" (phase 7); status is 'storniert' then. */
+  noShowAt: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;

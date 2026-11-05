@@ -83,7 +83,19 @@ export function CustomersView({ customers, today, scanEnabled = false }: { custo
               className="flex w-full flex-col gap-1.5 p-3 text-left hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none sm:flex-row sm:items-center sm:gap-4"
             >
               <div className="min-w-0 sm:w-56">
-                <p className="truncate font-medium">{c.name}</p>
+                <p className="flex items-center gap-2 truncate font-medium">
+                  {c.name}
+                  {c.noShowCount > 0 && (
+                    <span
+                      className={c.noShowCount >= 2
+                        ? "rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold text-red-800 dark:bg-red-950 dark:text-red-200"
+                        : "rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-100"}
+                      title="Termine ohne Erscheinen"
+                    >
+                      {c.noShowCount}× nicht erschienen
+                    </span>
+                  )}
+                </p>
                 <p className="text-xs text-muted-foreground">
                   {c.phone ?? "—"}
                   {c.preferredLanguage !== "de" && ` · ${LANGUAGE_LABELS[c.preferredLanguage] ?? c.preferredLanguage}`}

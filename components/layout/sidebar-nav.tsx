@@ -11,6 +11,7 @@ import {
   Megaphone,
   MessageSquareText,
   PhoneCall,
+  ShieldCheck,
   Tags,
   Users,
   Warehouse,
@@ -44,6 +45,7 @@ const NAV_GROUPS = [
       { href: "/kunden", label: "Kunden", icon: Users },
       { href: "/leistungen", label: "Leistungen", icon: Tags },
       { href: "/ressourcen", label: "Ressourcen", icon: Warehouse },
+      { href: "/einstellungen", label: "Storno & Anzahlung", icon: ShieldCheck },
     ],
   },
 ] as const;

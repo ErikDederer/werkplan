@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Bremsbelag vorne links – Restbelag 2 mm">
+  <defs><radialGradient id="g" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#4a4f57"/><stop offset="1" stop-color="#16181b"/></radialGradient></defs>
+  <rect width="800" height="600" fill="url(#g)"/>
+  <circle cx="400" cy="300" r="190" fill="#5b5f66"/><circle cx="400" cy="300" r="150" fill="#787d85"/>
+  <g stroke="#4a4e54" stroke-width="3" opacity=".7"><circle cx="400" cy="300" r="70" fill="none"/><circle cx="400" cy="300" r="79" fill="none"/><circle cx="400" cy="300" r="88" fill="none"/><circle cx="400" cy="300" r="97" fill="none"/><circle cx="400" cy="300" r="106" fill="none"/><circle cx="400" cy="300" r="115" fill="none"/><circle cx="400" cy="300" r="124" fill="none"/><circle cx="400" cy="300" r="133" fill="none"/><circle cx="400" cy="300" r="142" fill="none"/></g>
+  <circle cx="400" cy="300" r="62" fill="#3d4046"/>
+  <circle cx="440.0" cy="300.0" r="9" fill="#2a2c30"/><circle cx="412.36208966731385" cy="338.0418025211384" r="9" fill="#2a2c30"/><circle cx="367.6410630471354" cy="323.513808693628" r="9" fill="#2a2c30"/><circle cx="367.6367063251727" cy="276.49218805339626" r="9" fill="#2a2c30"/><circle cx="412.3550400359733" cy="261.95590734805864" r="9" fill="#2a2c30"/>
+  <path d="M560 170 q70 130 0 260 l-48 -18 q52 -112 0 -224z" fill="#b8742e"/>
+  <path d="M552 192 q48 108 0 216 l-10 -4 q44 -104 0 -208z" fill="#8a8f96"/>
+  <rect x="610" y="150" width="70" height="300" rx="18" fill="#a8312a"/>
+  <g stroke="#ffd34d" stroke-width="4" fill="none"><path d="M548 250 l-40 -30"/><path d="M548 350 l-40 30"/></g>
+  <text x="470" y="200" fill="#ffd34d" font-size="22" font-family="Helvetica, Arial" font-weight="700">2 mm</text>
+  <rect x="0" y="540" width="800" height="60" fill="#000" opacity=".55"/>
+  <text x="24" y="578" fill="#fff" font-size="22" font-family="Helvetica, Arial">Bremsbelag vorne links – Restbelag 2 mm</text>
+  <text x="776" y="578" fill="#bbb" font-size="16" text-anchor="end" font-family="Helvetica, Arial">Demo-Foto</text>
+</svg>

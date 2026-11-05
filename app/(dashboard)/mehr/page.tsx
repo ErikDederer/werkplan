@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Megaphone, MessageSquareText, Tags, Users, Warehouse } from "lucide-react";
+import { ChevronRight, FileText, Megaphone, MessageSquareText, Tags, Users, Warehouse } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Mehr",
@@ -13,6 +13,7 @@ const COMMUNICATION = [
 ];
 
 const LINKS = [
+  { href: "/kostenvoranschlaege", label: "Kostenvoranschläge", text: "KI-Entwurf aus dem Katalog, PDF-Export", icon: FileText },
   { href: "/kunden", label: "Kunden & Fahrzeuge", text: "Kontakte, Fahrzeuge, HU-Termine", icon: Users },
   { href: "/leistungen", label: "Leistungen", text: "Katalog mit Dauer und Preisen", icon: Tags },
   { href: "/ressourcen", label: "Ressourcen", text: "Mechaniker, Arbeitsplätze, Öffnungszeiten", icon: Warehouse },

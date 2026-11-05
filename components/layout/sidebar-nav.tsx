@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Calendar,
+  CalendarSync,
   BarChart3,
   ClipboardList,
   FileText,
@@ -48,6 +49,7 @@ const NAV_GROUPS = [
       { href: "/leistungen", label: "Leistungen", icon: Tags },
       { href: "/ressourcen", label: "Ressourcen", icon: Warehouse },
       { href: "/einstellungen", label: "Storno & Anzahlung", icon: ShieldCheck },
+      { href: "/anbindung", label: "Kalender-Anbindung", icon: CalendarSync },
     ],
   },
 ] as const;

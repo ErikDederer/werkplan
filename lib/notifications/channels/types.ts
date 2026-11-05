@@ -15,6 +15,8 @@ export type OutgoingMessage = {
   idempotencyKey: string;
   /** Customer language, for providers that need it (WhatsApp templates). */
   language: string;
+  /** E-mail only, e.g. the .ics of a calendar export. */
+  attachments?: { filename: string; contentType: string; content: string }[];
 };
 
 export type SendResult = { providerMessageId: string | null };

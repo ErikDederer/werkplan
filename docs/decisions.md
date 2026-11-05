@@ -415,3 +415,33 @@ die übergebenen Aggregate werden gespeichert (`ai_digests`), damit jede
 Empfehlung nachvollziehbar bleibt. Versand montags per pg_cron als
 `weekly_digest` an `workshops.email` durch die Outbox (Direktnachricht,
 Entscheidung 36). Ohne Modellzugang werden nur die Kennzahlen gespeichert.
+
+## 42. CalendarConnector: Abo, E-Mail, DMS-Stubs – Push über die Outbox
+
+`lib/connectors` definiert `CalendarConnector` (`push(booking)`) mit
+`EmailExportConnector` und `DmsStubConnector` (PV:Manager, Wessels+Müller);
+das iCal-Abo ist der Pull-Weg. Ein Trigger auf `jobs` reiht bei neuer,
+verschobener oder stornierter Buchung ein `calendar_export` in die Outbox ein
+– nur, wenn die Werkstatt E-Mail-Export oder ein DMS eingestellt hat. Der
+Dispatcher führt alle Push-Connectoren aus und protokolliert jedes Ergebnis
+in `connector_deliveries`; die E-Mail geht über denselben Kanaladapter (mock
+in der Demo) mit `.ics`-Anhang (gleiche UID, steigende SEQUENCE,
+METHOD:CANCEL bei Storno). DMS-Stubs melden „noch nicht angebunden“ statt
+still zu verwerfen, bis die Herstellerschnittstellen vorliegen.
+
+Das iCal-Abo ist ein signiertes Token (Art `ical`, 5 Jahre) über eine
+zufällige Feed-ID in den Einstellungen; „Neuen Link erzeugen“ ersetzt die ID
+und entwertet alle alten Abos. Der Feed enthält Kundendaten (Name, Telefon),
+weil er für das interne System der Werkstatt gedacht ist – darauf weist die
+Seite hin.
+
+## 43. „Nur Website“: gleiche Plattform, kein Dashboard, eigene Anbindungsseite
+
+Werkstätten im Tarif `site_only` buchen über dieselbe API, Slot-Engine,
+KI-Assistenten und Outbox wie alle anderen (Mechaniker, Arbeitsplätze und
+Öffnungszeiten werden einmalig eingerichtet). Das WerkPlan-Dashboard bleibt
+gesperrt; erreichbar ist nur `/anbindung` (eigene Route-Gruppe ohne
+Dashboard-Layout) mit Abo-Link, E-Mail-Export, DMS-Auswahl und
+Übertragungsprotokoll. Demo: zweite Werkstatt „Kfz-Service Ostend“
+(`ostend.demo@example.com`), beim nächtlichen Reset neu aufgebaut; ihr
+Website-Schlüssel bleibt erhalten.

@@ -146,6 +146,34 @@ Kampagnen, and in the job drawer check-in, customer confirmation and the
 messages per job. The mobile app checks vehicles in and shows the same
 information to the Meister.
 
+## Phases 4–9
+
+```
+Mobile ─JWT─▶ /api/mobile/v1 ─▶ lib/inspection ─▶ Storage (private) · STT adapter · Claude (customer text)
+                                           └─▶ outbox approval_request ─▶ /f/[token] (decision → job)
+Website/WerkPlan ─▶ document-scans ─▶ Claude vision ─▶ person confirms ─▶ vehicle · retention job
+Twilio/Simulator ─▶ /api/phone/v1/* ─▶ lib/phone/agent ─▶ same tools + booking service as chat
+Online booking ─▶ deposits (DB trigger decides refund/forfeit) ─▶ lib/payments (Stripe | mock) ─▶ /d/[token]
+Analytics page / Monday cron ─▶ lib/analytics (pure) ─▶ Claude (aggregates only) ─▶ outbox weekly_digest
+jobs trigger ─▶ outbox calendar_export ─▶ lib/connectors (e-mail .ics, DMS stubs) · iCal feed (pull)
+```
+
+- **Mobile API** (`lib/mobile-api`): Supabase access token → membership →
+  same workshop scope as the dashboard; uploads go to the private
+  `inspection-media` bucket through the service-role client (server only).
+- **Outbox only:** approval links, chat links after calls, deposit links, the
+  weekly digest and calendar exports are all `notifications` rows; direct
+  recipients (`DIRECT_EVENTS`) carry their address in the payload.
+- **Adapters with mocks:** speech-to-text (`lib/ai/speech`), voice
+  (`lib/phone/providers`), payments (`lib/payments`), DMS connectors
+  (`lib/connectors`) – like the message channels.
+- **New tables:** `inspection_findings`, `job_voice_notes`, `document_scans`,
+  `cost_estimates`, `phone_calls`, `deposits`, `ai_digests`,
+  `connector_deliveries` – all with `workshop_id`, RLS, writes only via the
+  server.
+- **Cron:** retention (03:17), refunds (every 10 min, only if due), weekly
+  digest (Mon 05:15 UTC), all through `private.call_werkplan`.
+
 ## Demo data and reset
 
 `demo_admin.reset_werkplan_demo()` seeds "Autowerkstatt Nord" (18 services,

@@ -44,6 +44,8 @@ export type NotificationPayload = {
   /** weekly_digest: recipient (workshop) and digest row. */
   email?: string;
   digestId?: string;
+  /** calendar_export */
+  change?: "created" | "rescheduled" | "cancelled";
 };
 
 /**
@@ -843,5 +845,25 @@ export const aiDigests = pgTable("ai_digests", {
   recommendations: jsonb("recommendations").$type<DigestRecommendation[]>().notNull().default([]),
   status: text("status").$type<"done" | "offline" | "failed">().notNull().default("done"),
   model: text("model"),
+  createdAt: createdAt(),
+});
+
+// ---------------------------------------------------------------------------
+// Calendar connectors (phase 9)
+// ---------------------------------------------------------------------------
+
+export type ConnectorKind = "email" | "pv_manager" | "wessels_mueller" | "ical";
+export type ConnectorChange = "created" | "rescheduled" | "cancelled" | "feed";
+
+export const connectorDeliveries = pgTable("connector_deliveries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+  connector: text("connector").$type<ConnectorKind>().notNull(),
+  change: text("change").$type<ConnectorChange>().notNull(),
+  status: text("status").$type<"sent" | "skipped" | "failed" | "not_supported">().notNull(),
+  detail: text("detail"),
   createdAt: createdAt(),
 });

@@ -72,3 +72,25 @@ for (const u of USERS) {
 }
 
 console.log(`\nPasswort für alle Demo-Konten: ${PASSWORD}`);
+
+// Second demo workshop on the "Nur Website" plan (phase 9): only the
+// calendar connector page, no WerkPlan dashboard.
+{
+  const email = "ostend.demo@example.com";
+  let user = await findUserByEmail(email);
+  if (user) {
+    const { error } = await admin.auth.admin.updateUserById(user.id, { password: PASSWORD, user_metadata: { name: "Kfz-Service Ostend (Demo)" } });
+    if (error) throw error;
+  } else {
+    const { data, error } = await admin.auth.admin.createUser({
+      email, password: PASSWORD, email_confirm: true, user_metadata: { name: "Kfz-Service Ostend (Demo)" },
+    });
+    if (error) throw error;
+    user = data.user;
+  }
+  const { error } = await admin
+    .from("workshop_members")
+    .upsert({ workshop_id: "22222222-2222-4222-8222-222222222222", user_id: user.id, role: "owner", mechanic_id: null }, { onConflict: "workshop_id,user_id" });
+  if (error) throw error;
+  console.log(`✓ ${email} (owner, Nur Website)`);
+}

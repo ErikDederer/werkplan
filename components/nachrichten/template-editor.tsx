@@ -13,6 +13,7 @@ import { resetTemplateAction, saveTemplateAction } from "@/lib/actions/notificat
 import {
   DEFAULT_TEMPLATES,
   PLACEHOLDERS,
+  INTERNAL_TEMPLATE_KEYS,
   TEMPLATE_KEYS,
   TEMPLATE_LABELS,
   TEMPLATE_PLACEHOLDERS,
@@ -55,7 +56,7 @@ function smsSegments(text: string) {
 
 export function TemplateEditor({ overrides, campaignsEnabled }: { overrides: TemplateOverride[]; campaignsEnabled: boolean }) {
   const router = useRouter();
-  const keys = TEMPLATE_KEYS.filter((k) => campaignsEnabled || !k.startsWith("campaign_"));
+  const keys = TEMPLATE_KEYS.filter((k) => (campaignsEnabled || !k.startsWith("campaign_")) && !INTERNAL_TEMPLATE_KEYS.includes(k));
   const [key, setKey] = useState<TemplateKey>(keys[0]);
   const [language, setLanguage] = useState<TemplateLanguage>("de");
   const [channel, setChannel] = useState<TemplateChannel>("email");

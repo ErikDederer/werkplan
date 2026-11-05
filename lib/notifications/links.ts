@@ -10,7 +10,7 @@ import type { Channel } from "./events";
  * LINK_SIGNING_SECRET invalidates all links.
  */
 
-const KINDS = { appointment: 1, unsubscribe: 2, click: 3, approval: 4, deposit: 5 } as const;
+const KINDS = { appointment: 1, unsubscribe: 2, click: 3, approval: 4, deposit: 5, ical: 6 } as const;
 export type LinkKind = keyof typeof KINDS;
 
 const CHANNEL_CODES: Record<Channel, number> = { email: 1, sms: 2, whatsapp: 3 };
@@ -83,6 +83,9 @@ export const links = {
   /** Deposit payment: valid until a day after the appointment. */
   deposit: (depositId: string, startsAt: Date) =>
     `${appUrl()}/d/${createLinkToken({ kind: "deposit", id: depositId, expiresAt: new Date(startsAt.getTime() + DAY) })}`,
+  /** iCal subscription for the workshop's own calendar/DMS: 5 years, revoked by a new feed id. */
+  icalFeed: (feedId: string, now = new Date()) =>
+    `${appUrl()}/api/connectors/ical/${createLinkToken({ kind: "ical", id: feedId, expiresAt: new Date(now.getTime() + 1826 * DAY) })}.ics`,
   click: (notificationId: string, now = new Date()) =>
     `${appUrl()}/r/${createLinkToken({ kind: "click", id: notificationId, expiresAt: new Date(now.getTime() + 180 * DAY) })}`,
 };

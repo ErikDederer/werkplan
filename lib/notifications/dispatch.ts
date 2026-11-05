@@ -4,6 +4,7 @@ import type { Db } from "@/lib/db/client";
 import {
   aiDigests,
   communicationConsents,
+  connectorDeliveries,
   customers,
   deposits,
   inspectionFindings,
@@ -34,6 +35,7 @@ import { renderMessage, resolveTemplate } from "./render";
 import { DEFAULT_TEMPLATES, renderTemplate } from "./templates";
 import { appUrl } from "./links";
 import { addDays } from "@/lib/scheduling/time";
+import { bookingExport, EmailExportConnector, pushConnectors } from "@/lib/connectors";
 import { canTranslate } from "./translate";
 
 type NotificationRow = typeof notifications.$inferSelect;
@@ -157,7 +159,12 @@ async function processOne(
     const { workshop, features, settings } = ctx;
     const event = row.event;
 
-    if (!features.has(isCampaignEvent(event) ? "campaigns" : "notifications")) return skip(db, row, "feature_disabled");
+    const needed: Feature = isCampaignEvent(event)
+      ? "campaigns"
+      : event === "calendar_export" ? "calendar_connector"
+      : event === "weekly_digest" ? "ai_digest"
+      : "notifications";
+    if (!features.has(needed)) return skip(db, row, "feature_disabled");
     const pref = preferenceFor(event, settings);
     if (!pref.enabled) return skip(db, row, "event_disabled");
     if (DIRECT_EVENTS.includes(event)) return sendDirect(db, row, ctx, pref.channels, now);
@@ -304,6 +311,7 @@ async function isOutdated(
       return job.status === "fertig" ? null : "outdated";
     case "phone_chat_link":
     case "weekly_digest":
+    case "calendar_export":
       return null;
     case "deposit_request": {
       if (job.status === "storniert") return "job_cancelled";
@@ -364,6 +372,8 @@ async function sendDirect(
   let subject: string | null = null;
   let text: string;
 
+  if (row.event === "calendar_export") return exportBooking(db, row, ctx, now);
+
   if (row.event === "weekly_digest") {
     channel = channels.includes("email") ? "email" : undefined;
     recipient = row.payload.email ?? null;
@@ -418,4 +428,65 @@ async function sendDirect(
     });
     return permanent ? "failed" : "deferred";
   }
+}
+
+/**
+ * Calendar connectors: e-mail export with .ics (through the channel
+ * adapter, so mock/live and retries work as for every message) and DMS
+ * stubs. Every connector's outcome is logged in connector_deliveries.
+ */
+async function exportBooking(db: Db, row: NotificationRow, ctx: WorkshopContext, now: Date): Promise<Outcome> {
+  const { workshop, settings } = ctx;
+  const change = row.payload.change;
+  if (!row.jobId || !change) return skip(db, row, "outdated");
+  const booking = await bookingExport(db, workshop, row.jobId, change);
+  if (!booking) return skip(db, row, "outdated");
+  const connectorSettings = settings.connectors;
+  const adapter = getAdapter("email", settings.notifications.deliveryMode);
+  let sentContent: Partial<typeof notifications.$inferInsert> | null = null;
+  const email = new EmailExportConnector(async (b) => {
+    const to = connectorSettings.email.address;
+    const result = await adapter.send({
+      to,
+      subject: b.summary,
+      text: b.text,
+      fromName: workshop.name,
+      idempotencyKey: row.id,
+      language: "de",
+      attachments: [{ filename: `termin-${b.jobId.slice(0, 8)}.ics`, contentType: "text/calendar; charset=utf-8; method=" + (b.change === "cancelled" ? "CANCEL" : "REQUEST"), content: b.ics }],
+    });
+    sentContent = {
+      channel: "email", recipient: to, language: "de", subject: b.summary, body: b.text,
+      provider: adapter.provider, providerMessageId: result.providerMessageId,
+    };
+    return `${to}${adapter.provider === "mock" ? " (simuliert)" : ""}`;
+  });
+  const connectors = pushConnectors(connectorSettings, email);
+  if (connectors.length === 0) return skip(db, row, "event_disabled");
+
+  let failed: string | null = null;
+  for (const c of connectors) {
+    try {
+      const r = await c.push(booking);
+      await db.insert(connectorDeliveries).values({ workshopId: workshop.id, jobId: row.jobId, connector: c.kind, change, status: r.status, detail: r.detail });
+    } catch (err) {
+      failed = err instanceof Error ? err.message.slice(0, 300) : String(err);
+      await db.insert(connectorDeliveries).values({ workshopId: workshop.id, jobId: row.jobId, connector: c.kind, change, status: "failed", detail: failed });
+    }
+  }
+  if (sentContent) {
+    await finish(db, row.id, { ...(sentContent as Partial<typeof notifications.$inferInsert>), status: "sent", sentAt: new Date(), lastError: null });
+    return "sent";
+  }
+  if (failed) {
+    const permanent = row.attempts >= MAX_ATTEMPTS;
+    await finish(db, row.id, {
+      status: permanent ? "failed" : "queued",
+      lastError: failed,
+      scheduledFor: new Date(now.getTime() + retryDelayMinutes(row.attempts) * 60_000),
+    });
+    return permanent ? "failed" : "deferred";
+  }
+  // Only DMS stubs configured: nothing went out by e-mail, the log says why.
+  return skip(db, row, "event_disabled");
 }

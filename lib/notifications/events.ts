@@ -16,6 +16,7 @@ export const NOTIFICATION_EVENTS = [
   "campaign_service",
   "approval_request",
   "phone_chat_link",
+  "deposit_request",
 ] as const;
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
@@ -66,6 +67,7 @@ export const EVENT_LABELS: Record<NotificationEvent, string> = {
   campaign_service: "Kampagne Inspektion",
   approval_request: "Freigabe Zusatzarbeiten",
   phone_chat_link: "Chat-Link nach Anruf",
+  deposit_request: "Anzahlung anfordern",
 };
 
 export const EVENT_DESCRIPTIONS: Record<NotificationEvent, string> = {
@@ -81,6 +83,7 @@ export const EVENT_DESCRIPTIONS: Record<NotificationEvent, string> = {
   campaign_service: "Wenn die letzte Inspektion nach Zeit oder Kilometern fällig ist.",
   approval_request: "Wenn der Meister Befunde aus der Fahrzeugannahme zur Freigabe schickt (Link mit Fotos, Preis und Freigabe pro Position).",
   phone_chat_link: "Wenn der Telefonassistent eine Sprache nicht gut genug sprechen kann und der Anrufer lieber schreibt: SMS mit Link zum Chat in seiner Sprache.",
+  deposit_request: "Direkt nach einer Online-Buchung mit Anzahlung (lange/teure Leistungen oder wiederholtes Nichterscheinen): Zahlungslink und Stornobedingungen.",
 };
 
 export const CHANNEL_LABELS: Record<Channel, string> = {
@@ -110,7 +113,8 @@ export type SkipReason =
   | "no_customer"
   | "job_cancelled"
   | "rescheduled"
-  | "nothing_to_approve";
+  | "nothing_to_approve"
+  | "deposit_settled";
 
 export const SKIP_REASON_LABELS: Record<SkipReason, string> = {
   no_contact: "Keine passende Kontaktangabe",
@@ -125,4 +129,5 @@ export const SKIP_REASON_LABELS: Record<SkipReason, string> = {
   job_cancelled: "Termin storniert",
   rescheduled: "Termin verschoben",
   nothing_to_approve: "Keine offenen Befunde mehr zur Freigabe",
+  deposit_settled: "Anzahlung bereits bezahlt oder hinfällig",
 };

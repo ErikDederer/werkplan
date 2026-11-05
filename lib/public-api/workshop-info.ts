@@ -16,6 +16,8 @@ export type PublicService = {
   durationMinutes: number;
   priceMinCents: number;
   priceMaxCents: number | null;
+  /** Deposit due at online booking (null = none). */
+  depositCents: number | null;
 };
 
 export type PublicWorkshopInfo = {
@@ -96,6 +98,7 @@ export async function getPublicWorkshopInfo(
       durationMinutes: s.durationMinutes,
       priceMinCents: s.priceMinCents,
       priceMaxCents: s.priceMaxCents,
+      depositCents: s.depositCents ?? null,
     })),
     faq: settings.faq,
     cancellationPolicy: settings.cancellationPolicy ?? null,

@@ -8,6 +8,7 @@ export async function GET(request: Request) {
     const { workshop, features } = await authenticateSite(request, "online_booking");
     await enforceRateLimit(`info:${workshop.id}:${clientIp(request)}`, 120, 60);
     const info = await getPublicWorkshopInfo(getDb(), workshop);
+    if (!features.has("deposits")) info.services = info.services.map((s) => ({ ...s, depositCents: null }));
     // Lets the site show the chat launcher only when the plan includes it.
     return Response.json({ ...info, assistantEnabled: features.has("ai_chat"), documentScanEnabled: features.has("document_scan") }, { headers: { "Cache-Control": "private, max-age=60" } });
   } catch (err) {

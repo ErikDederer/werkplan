@@ -33,6 +33,10 @@ export type NotificationPayload = {
   campaignRunId?: string;
   /** approval_request: open items, counted at send time. */
   findingCount?: number;
+  /** Direct messages without a customer record (phone_chat_link): recipient and language. */
+  phone?: string;
+  language?: string;
+  chatUrl?: string;
 };
 
 /**
@@ -755,4 +759,30 @@ export const costEstimates = pgTable("cost_estimates", {
   createdBy: uuid("created_by"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+// ---------------------------------------------------------------------------
+// Phone agent (phase 6)
+// ---------------------------------------------------------------------------
+
+export type CallOutcome = "booked" | "rescheduled" | "message" | "transferred" | "info" | "chat_link" | "abandoned";
+
+export const phoneCalls = pgTable("phone_calls", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  conversationId: uuid("conversation_id").references(() => aiConversations.id, { onDelete: "set null" }),
+  provider: text("provider").$type<"twilio" | "mock">().notNull(),
+  providerCallId: text("provider_call_id").notNull(),
+  fromNumber: text("from_number"),
+  toNumber: text("to_number"),
+  language: text("language"),
+  status: text("status").$type<"active" | "completed" | "transferred" | "failed">().notNull().default("active"),
+  outcome: text("outcome").$type<CallOutcome>(),
+  summaryDe: text("summary_de"),
+  verifiedJobIds: uuid("verified_job_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  turns: integer("turns").notNull().default(0),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
 });

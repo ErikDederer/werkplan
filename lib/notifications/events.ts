@@ -15,6 +15,7 @@ export const NOTIFICATION_EVENTS = [
   "campaign_tyres",
   "campaign_service",
   "approval_request",
+  "phone_chat_link",
 ] as const;
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
@@ -27,6 +28,9 @@ export const CHANNELS = ["email", "sms", "whatsapp"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export type NotificationStatus = "queued" | "sending" | "sent" | "failed" | "skipped" | "cancelled";
+
+/** Sent to a recipient in the payload, not to a customer record (no consent lookup; requested by the person). */
+export const DIRECT_EVENTS: readonly NotificationEvent[] = ["phone_chat_link"];
 
 export function isCampaignEvent(event: NotificationEvent): event is CampaignEvent {
   return event.startsWith("campaign_");
@@ -61,6 +65,7 @@ export const EVENT_LABELS: Record<NotificationEvent, string> = {
   campaign_tyres: "Kampagne Reifenwechsel",
   campaign_service: "Kampagne Inspektion",
   approval_request: "Freigabe Zusatzarbeiten",
+  phone_chat_link: "Chat-Link nach Anruf",
 };
 
 export const EVENT_DESCRIPTIONS: Record<NotificationEvent, string> = {
@@ -75,6 +80,7 @@ export const EVENT_DESCRIPTIONS: Record<NotificationEvent, string> = {
   campaign_tyres: "Im Frühjahr und Herbst an Kunden mit Reifenwechsel in der Vorsaison.",
   campaign_service: "Wenn die letzte Inspektion nach Zeit oder Kilometern fällig ist.",
   approval_request: "Wenn der Meister Befunde aus der Fahrzeugannahme zur Freigabe schickt (Link mit Fotos, Preis und Freigabe pro Position).",
+  phone_chat_link: "Wenn der Telefonassistent eine Sprache nicht gut genug sprechen kann und der Anrufer lieber schreibt: SMS mit Link zum Chat in seiner Sprache.",
 };
 
 export const CHANNEL_LABELS: Record<Channel, string> = {

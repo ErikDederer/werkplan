@@ -40,7 +40,7 @@ export const publicBookingSchema = z.object({
       marketing: z.array(z.enum(["email", "sms", "whatsapp"])).max(3).default([]),
     })
     .default({ reminders: [], marketing: [] }),
-  source: z.enum(["website", "ai_chat"]).default("website"),
+  source: z.enum(["website", "ai_chat", "phone"]).default("website"),
   /** Scan from POST /document-scans whose data the customer confirmed in the form. */
   documentScanId: z.uuid().optional().nullable(),
 });
@@ -134,7 +134,7 @@ export async function createPublicBooking(
         vehicle: input.vehicle,
         notes: input.notes,
         source: input.source,
-        createdByAi: input.source === "ai_chat",
+        createdByAi: input.source === "ai_chat" || input.source === "phone",
         actor: "public",
         consents: [
           ...(input.consents.reminders.length

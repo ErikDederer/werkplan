@@ -86,17 +86,60 @@ Prüfen:
 - Sprachnotizen der Mechaniker: Transkript in Originalsprache, Zusammenfassung
   immer Deutsch.
 
-## Telefon (Phase 6) — noch offen
+## Telefon (Phase 6)
 
-Die Anbieterauswahl für Spracherkennung (STT) und Sprachausgabe (TTS) erfolgt
-in Phase 6. Die Matrix wird dann mit **geprüften** Angaben der Anbieter
-gefüllt; ungeprüfte Annahmen stehen hier bewusst nicht.
+Anbieter: **Twilio Programmable Voice** – Spracherkennung über `<Gather input="speech">`
+(Google STT V2 über Twilio), Sprachausgabe über `<Say>` (Google-Stimmen über
+Twilio). Beides läuft hinter dem Adapter `lib/phone` (Entscheidung 34); im
+Simulator wird Text statt Audio übertragen, der Ablauf ist derselbe.
 
-| Sprache | STT-Anbieter | TTS-Anbieter | Qualität ausreichend? | Fallback |
+Geprüft am 05.11.2026 gegen die Twilio-Dokumentation
+([Text-to-Speech-Stimmen](https://www.twilio.com/docs/voice/twiml/say/text-speech),
+[`<Gather>`](https://www.twilio.com/docs/voice/twiml/gather)) und Googles
+[Liste der STT-V2-Sprachen](https://docs.cloud.google.com/speech-to-text/v2/docs/speech-to-text-supported-languages).
+Twilio unterstützt die Google-Modelle `chirp` und `chirp_2` nicht; maßgeblich
+sind `googlev2_long/short/telephony/telephony_short` und `googlev2_chirp_3`.
+„Teilweise geprüft“ heißt: aus dem zusammengefassten Teil der sehr langen
+Google-Tabelle, nicht wörtlich gelesen.
+
+| Sprache | STT (Twilio `<Gather>`) | TTS (Twilio `<Say>`) | Telefon? | Fallback |
 | --- | --- | --- | --- | --- |
-| alle Pflichtsprachen | wird in Phase 6 geprüft | wird in Phase 6 geprüft | – | siehe unten |
+| Deutsch | de-DE, `googlev2_telephony` | `Google.de-DE-Chirp3-HD-Aoede` | ja | – |
+| Englisch | en-GB, `googlev2_telephony` | `Google.en-GB-Chirp3-HD-Aoede` | ja | – |
+| Türkisch | tr-TR, `googlev2_long` (teilw. geprüft) | `Google.tr-TR-Chirp3-HD-Aoede` (teilw. geprüft) | ja | – |
+| Russisch | ru-RU, `googlev2_long` (teilw. geprüft) | `Google.ru-RU-Chirp3-HD-Aoede` (teilw. geprüft) | ja | – |
+| Ukrainisch | uk-UA, `googlev2_long` (teilw. geprüft) | **keine Stimme** | nein | DE/EN anbieten oder SMS mit Chat-Link |
+| Polnisch | pl-PL, `googlev2_long` | `Google.pl-PL-Chirp3-HD-Aoede` | ja | – |
+| Arabisch | ar-EG u. a., `googlev2_long` | `Google.ar-XA-Chirp3-HD-Aoede` | ja | – |
+| Rumänisch | ro-RO, `googlev2_long` (teilw. geprüft) | `Google.ro-RO-Wavenet-B` (teilw. geprüft) | ja | – |
+| Italienisch | it-IT, `googlev2_telephony` | `Google.it-IT-Chirp3-HD-Aoede` | ja | – |
+| Griechisch | el-GR, nur `googlev2_chirp_3` | `Google.el-GR-Wavenet-B` | ja (eingeschränkt) | – |
+| Kroatisch | hr-HR, nur `googlev2_chirp_3` | **keine Stimme** | nein | DE/EN oder Chat-Link |
+| Serbisch | sr-RS, nur `googlev2_chirp_3` (teilw. geprüft) | **keine Stimme** | nein | DE/EN oder Chat-Link |
+| Bosnisch | **nicht verfügbar** | **keine Stimme** | nein | DE/EN oder Chat-Link |
+| Bulgarisch | bg-BG, `googlev2_long` | `Google.bg-BG-Standard-B` | ja (Standardstimme) | – |
+| Albanisch | sq-AL, nur `googlev2_chirp_3` | **keine Stimme** | nein | DE/EN oder Chat-Link |
+| Persisch | fa-IR, nur `googlev2_chirp_3` (teilw. geprüft) | **keine Stimme** | nein | DE/EN oder Chat-Link |
+| Kurdisch (Kurmandschi) | **nicht verfügbar** (nur Sorani ckb, nicht über Twilio) | **keine Stimme** | nein | DE/EN oder Chat-Link |
+| Vietnamesisch | vi-VN, `googlev2_long` (teilw. geprüft) | `Google.vi-VN-Chirp3-HD-Aoede` (teilw. geprüft) | ja | – |
+| Spanisch | es-ES, `googlev2_long` | `Google.es-ES-Chirp3-HD-Aoede` | ja | – |
+| Französisch | fr-FR, `googlev2_telephony` | `Google.fr-FR-Chirp3-HD-Aoede` | ja | – |
 
-Fallback-Regel (fest): Ist die Stimme in einer Sprache nicht gut genug
-(Kandidat: Kurmandschi), bietet der Agent höflich Deutsch oder Englisch an
-**oder** nimmt das Anliegen auf und schickt per SMS einen Link zum Chat in der
-Sprache des Kunden.
+Umsetzung: `lib/phone/voices.ts` (gleiche Tabelle im Code). Eine Sprache gilt
+als telefonfähig, wenn STT **und** TTS vorhanden sind. Für alle anderen gilt
+die feste Fallback-Regel: Der Agent antwortet auf Deutsch, bietet Deutsch oder
+Englisch an **oder** schickt per SMS (Outbox-Ereignis `phone_chat_link`) einen
+Link zum Website-Chat (`/?chat=1&lang=<code>`), der Text ist in die Sprache des
+Anrufers übersetzt.
+
+Bekannte Grenzen:
+
+- `<Gather>` braucht die Sprache vorab. Der erste Satz wird mit Deutsch
+  erkannt; Google erkennt fremdsprachige Sätze dabei oft trotzdem brauchbar,
+  danach stellt der Agent den Recognizer auf die Anrufersprache um. Für echte
+  Spracherkennung ohne Vorgabe wäre Twilio ConversationRelay oder Deepgram
+  `nova-3` mit `multi` der nächste Schritt (nicht umgesetzt).
+- Die Stimme richtet sich nach der Sprache des gesprochenen Textes, der
+  Recognizer nach der Sprache des Anrufers.
+- Die Telefon-Matrix sollte vor dem Live-Gang mit Testanrufen pro Sprache
+  bestätigt werden (Qualität, nicht nur Verfügbarkeit).

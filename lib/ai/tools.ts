@@ -110,11 +110,14 @@ export function createToolExecutor(ctx: {
   workshop: typeof workshops.$inferSelect;
   conversationId: string;
   now?: Date;
+  /** Phone calls book with source 'phone' and audit as channel 'phone'. */
+  channel?: "chat" | "phone";
 }): ToolExecutor {
   const { db, workshop, conversationId } = ctx;
+  const channel = ctx.channel ?? "chat";
   const now = () => ctx.now ?? new Date();
   const audit = (action: string, status: "executed" | "failed" | "rejected", input: unknown, output?: unknown) =>
-    logAiAction(db, { workshopId: workshop.id, conversationId, channel: "chat", action, status, input, output });
+    logAiAction(db, { workshopId: workshop.id, conversationId, channel, action, status, input, output });
 
   async function run(name: ToolName, input: unknown): Promise<ToolOutcome> {
     switch (name) {
@@ -191,13 +194,13 @@ export function createToolExecutor(ctx: {
               hsn: null,
               tsn: null,
             },
-            notes: `[KI-Chat] ${b.notes_de}`,
+            notes: `${channel === "phone" ? "[KI-Telefon]" : "[KI-Chat]"} ${b.notes_de}`,
             preferredLanguage: b.customer_language,
             consents: {
               reminders: b.reminder_opt_in ? ["sms", ...(b.customer.email ? (["email"] as const) : [])] : [],
               marketing: [],
             },
-            source: "ai_chat",
+            source: channel === "phone" ? "phone" : "ai_chat",
           }, now());
 
           await db

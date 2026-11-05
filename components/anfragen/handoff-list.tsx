@@ -95,7 +95,7 @@ export function HandoffList({ handoffs }: { handoffs: ConversationView[] }) {
     <section className="px-4 pt-4 sm:px-6 sm:pt-6" aria-labelledby="handoffs-heading">
       <h2 id="handoffs-heading" className="mb-3 flex items-center gap-2 font-heading text-lg font-semibold">
         <Bot className="size-5 text-muted-foreground" aria-hidden />
-        Rückrufwünsche aus dem KI-Chat
+        Rückrufwünsche aus KI-Chat und KI-Telefon
       </h2>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {handoffs.map((h) => (

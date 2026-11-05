@@ -10,6 +10,7 @@ import {
   Inbox,
   Megaphone,
   MessageSquareText,
+  PhoneCall,
   Tags,
   Users,
   Warehouse,
@@ -34,6 +35,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/nachrichten", label: "Nachrichten", icon: MessageSquareText },
       { href: "/kampagnen", label: "Kampagnen", icon: Megaphone },
+      { href: "/telefon", label: "Telefonassistent", icon: PhoneCall },
     ],
   },
   {

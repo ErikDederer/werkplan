@@ -25,6 +25,7 @@ export const notificationSettingsSchema = z.object({
       ready_for_pickup: eventSettingSchema.default({ enabled: true, channels: ["sms", "whatsapp", "email"] }),
       review_request: eventSettingSchema.default({ enabled: true, channels: ["email", "sms"] }),
       approval_request: eventSettingSchema.default({ enabled: true, channels: ["sms", "whatsapp", "email"] }),
+      phone_chat_link: eventSettingSchema.default({ enabled: true, channels: ["sms"] }),
     })
     .default({
       booking_confirmation: { enabled: true, channels: ["email", "sms"] },
@@ -35,8 +36,29 @@ export const notificationSettingsSchema = z.object({
       ready_for_pickup: { enabled: true, channels: ["sms", "whatsapp", "email"] },
       review_request: { enabled: true, channels: ["email", "sms"] },
       approval_request: { enabled: true, channels: ["sms", "whatsapp", "email"] },
+      phone_chat_link: { enabled: true, channels: ["sms"] },
     }),
 });
+
+/** AI phone agent (phase 6). */
+export const phoneSettingsSchema = z.object({
+  enabled: z.boolean().default(false),
+  /**
+   * always: the agent takes every call · outside_hours: only outside opening
+   * hours (during hours the call goes to transferNumber) · overflow: the phone
+   * system forwards only busy/unanswered calls, the agent takes all it gets.
+   */
+  answerMode: z.enum(["always", "outside_hours", "overflow"]).default("outside_hours"),
+  greetingDe: z.string().max(300).default("Hier spricht der digitale Telefonassistent der Werkstatt – ich bin eine KI. Wie kann ich helfen?"),
+  greetingEn: z.string().max(300).default("This is the workshop's digital phone assistant – I am an AI. How can I help?"),
+  /** E.164; transfers and "outside_hours" go here. Empty → take a message instead. */
+  transferNumber: z.string().regex(/^\+?[0-9 ]{6,20}$/).or(z.literal("")).default(""),
+  /** Inbound number the provider calls the webhook for (maps call → workshop). */
+  number: z.string().regex(/^\+?[0-9 ]{6,20}$/).or(z.literal("")).default(""),
+  maxCallMinutes: z.number().int().min(2).max(30).default(10),
+});
+
+export type PhoneSettings = z.infer<typeof phoneSettingsSchema>;
 
 /** Revenue campaigns (phase 3, plan feature "campaigns"). */
 export const campaignSettingsSchema = z.object({
@@ -108,6 +130,7 @@ export const workshopSettingsSchema = z.object({
   campaigns: campaignSettingsSchema.default(campaignSettingsSchema.parse({})),
   /** Scanned documents: images are deleted this many days after confirmation (phase 5). */
   documents: z.object({ retentionDays: z.number().int().min(1).max(365) }).default({ retentionDays: 30 }),
+  phone: phoneSettingsSchema.default(phoneSettingsSchema.parse({})),
 });
 
 export type WorkshopSettings = z.infer<typeof workshopSettingsSchema>;
@@ -132,6 +155,7 @@ export function parseWorkshopSettings(raw: unknown): WorkshopSettings {
     notifications: section(notificationSettingsSchema, obj.notifications ?? {}, notificationSettingsSchema.parse({})),
     campaigns: section(campaignSettingsSchema, obj.campaigns ?? {}, campaignSettingsSchema.parse({})),
     documents: section(base.documents, obj.documents ?? {}, { retentionDays: 30 }),
+    phone: section(phoneSettingsSchema, obj.phone ?? {}, phoneSettingsSchema.parse({})),
   };
 }
 

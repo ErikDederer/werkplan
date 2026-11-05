@@ -31,6 +31,8 @@ export type NotificationPayload = {
   lastServiceDate?: string;
   serviceSlug?: string;
   campaignRunId?: string;
+  /** approval_request: open items, counted at send time. */
+  findingCount?: number;
 };
 
 /**
@@ -622,5 +624,65 @@ export const campaignRuns = pgTable("campaign_runs", {
   audience: integer("audience").notNull().default(0),
   enqueued: integer("enqueued").notNull().default(0),
   triggeredBy: uuid("triggered_by"),
+  createdAt: createdAt(),
+});
+
+// ---------------------------------------------------------------------------
+// Digital inspection and approvals (phase 4)
+// ---------------------------------------------------------------------------
+
+export type FindingUrgency = "red" | "yellow" | "green";
+export type FindingStatus = "draft" | "sent" | "approved" | "declined" | "withdrawn";
+export type FindingAiStatus = "pending" | "done" | "offline" | "failed" | "skipped";
+
+export const inspectionFindings = pgTable("inspection_findings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  jobId: uuid("job_id")
+    .notNull()
+    .references(() => jobs.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by"),
+  mechanicId: uuid("mechanic_id").references(() => mechanics.id, { onDelete: "set null" }),
+  urgency: text("urgency").$type<FindingUrgency>().notNull(),
+  note: text("note"),
+  voicePath: text("voice_path"),
+  transcript: text("transcript"),
+  transcriptSimulated: boolean("transcript_simulated").notNull().default(false),
+  titleDe: text("title_de"),
+  customerText: text("customer_text"),
+  customerTextDe: text("customer_text_de"),
+  customerLanguage: text("customer_language"),
+  serviceId: uuid("service_id").references(() => services.id, { onDelete: "set null" }),
+  priceMinCents: integer("price_min_cents"),
+  priceMaxCents: integer("price_max_cents"),
+  photoPaths: text("photo_paths").array().notNull().default(sql`'{}'::text[]`),
+  aiStatus: text("ai_status").$type<FindingAiStatus>().notNull().default("pending"),
+  status: text("status").$type<FindingStatus>().notNull().default("draft"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  sentBy: uuid("sent_by"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const jobVoiceNotes = pgTable("job_voice_notes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  jobId: uuid("job_id")
+    .notNull()
+    .references(() => jobs.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by"),
+  mechanicId: uuid("mechanic_id").references(() => mechanics.id, { onDelete: "set null" }),
+  audioPath: text("audio_path").notNull(),
+  durationSeconds: integer("duration_seconds"),
+  transcript: text("transcript"),
+  transcriptSimulated: boolean("transcript_simulated").notNull().default(false),
+  summaryDe: text("summary_de"),
+  language: text("language"),
+  status: text("status").$type<"pending" | "done" | "failed">().notNull().default("pending"),
   createdAt: createdAt(),
 });

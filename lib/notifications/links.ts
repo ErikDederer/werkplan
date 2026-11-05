@@ -10,7 +10,7 @@ import type { Channel } from "./events";
  * LINK_SIGNING_SECRET invalidates all links.
  */
 
-const KINDS = { appointment: 1, unsubscribe: 2, click: 3 } as const;
+const KINDS = { appointment: 1, unsubscribe: 2, click: 3, approval: 4 } as const;
 export type LinkKind = keyof typeof KINDS;
 
 const CHANNEL_CODES: Record<Channel, number> = { email: 1, sms: 2, whatsapp: 3 };
@@ -77,6 +77,9 @@ export const links = {
   /** Valid for two years: an unsubscribe link must keep working. */
   unsubscribe: (customerId: string, channel: Channel, now = new Date()) =>
     `${appUrl()}/u/${createLinkToken({ kind: "unsubscribe", id: customerId, channel, expiresAt: new Date(now.getTime() + 730 * DAY) })}`,
+  /** Approval of additional work found during the inspection: 14 days. */
+  approval: (jobId: string, now = new Date()) =>
+    `${appUrl()}/f/${createLinkToken({ kind: "approval", id: jobId, expiresAt: new Date(now.getTime() + 14 * DAY) })}`,
   click: (notificationId: string, now = new Date()) =>
     `${appUrl()}/r/${createLinkToken({ kind: "click", id: notificationId, expiresAt: new Date(now.getTime() + 180 * DAY) })}`,
 };

@@ -24,6 +24,7 @@ export const notificationSettingsSchema = z.object({
       vehicle_received: eventSettingSchema.default({ enabled: true, channels: ["sms", "whatsapp", "email"] }),
       ready_for_pickup: eventSettingSchema.default({ enabled: true, channels: ["sms", "whatsapp", "email"] }),
       review_request: eventSettingSchema.default({ enabled: true, channels: ["email", "sms"] }),
+      approval_request: eventSettingSchema.default({ enabled: true, channels: ["sms", "whatsapp", "email"] }),
     })
     .default({
       booking_confirmation: { enabled: true, channels: ["email", "sms"] },
@@ -33,6 +34,7 @@ export const notificationSettingsSchema = z.object({
       vehicle_received: { enabled: true, channels: ["sms", "whatsapp", "email"] },
       ready_for_pickup: { enabled: true, channels: ["sms", "whatsapp", "email"] },
       review_request: { enabled: true, channels: ["email", "sms"] },
+      approval_request: { enabled: true, channels: ["sms", "whatsapp", "email"] },
     }),
 });
 

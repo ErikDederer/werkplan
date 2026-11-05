@@ -41,6 +41,9 @@ export type NotificationPayload = {
   depositId?: string;
   /** Filled in at send time. */
   depositCents?: number;
+  /** weekly_digest: recipient (workshop) and digest row. */
+  email?: string;
+  digestId?: string;
 };
 
 /**
@@ -822,4 +825,23 @@ export const deposits = pgTable("deposits", {
   lastError: text("last_error"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+// ---------------------------------------------------------------------------
+// Weekly AI digest (phase 8)
+// ---------------------------------------------------------------------------
+
+export type DigestRecommendation = { title: string; detail: string; metric: string };
+
+export const aiDigests = pgTable("ai_digests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  weekStart: date("week_start", { mode: "string" }).notNull(),
+  aggregates: jsonb("aggregates").$type<Record<string, unknown>>().notNull(),
+  recommendations: jsonb("recommendations").$type<DigestRecommendation[]>().notNull().default([]),
+  status: text("status").$type<"done" | "offline" | "failed">().notNull().default("done"),
+  model: text("model"),
+  createdAt: createdAt(),
 });

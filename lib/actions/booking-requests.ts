@@ -11,6 +11,7 @@ import type { Job } from "@/lib/repositories/types";
 import type { ActionResult } from "@/lib/actions/jobs";
 import { isOverlapError, OVERLAP_MESSAGE } from "@/lib/db/errors";
 import { SlotUnavailableError, UnknownServiceError } from "@/lib/scheduling/booking";
+import { RequestNotFoundError } from "@/lib/scheduling/accept-request";
 import { getStaffScope } from "@/lib/db/staff-client";
 import { dispatchSoon } from "@/lib/notifications/dispatch-soon";
 
@@ -37,7 +38,7 @@ export async function acceptBookingRequestAction(
     dispatchSoon((await getStaffScope()).workshopId);
     return { ok: true, data: job };
   } catch (err) {
-    if (err instanceof SlotUnavailableError || err instanceof UnknownServiceError) {
+    if (err instanceof SlotUnavailableError || err instanceof UnknownServiceError || err instanceof RequestNotFoundError) {
       return { ok: false, message: err.message };
     }
     if (isOverlapError(err)) return { ok: false, message: OVERLAP_MESSAGE };

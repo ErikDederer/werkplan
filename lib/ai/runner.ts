@@ -46,6 +46,8 @@ export async function runTurn(input: {
   system: string;
   history: StoredMessage[];
   userText: string;
+  /** Defaults to the chat tools; the phone agent passes its own superset. */
+  tools?: Anthropic.Beta.BetaTool[];
 }): Promise<TurnResult> {
   const { model, executor, system } = input;
   const userMessage: StoredMessage = {
@@ -63,7 +65,7 @@ export async function runTurn(input: {
   let usedModel = model.name;
 
   for (let iteration = 0; iteration < aiConfig.maxToolIterations; iteration++) {
-    const response = await model.respond({ system, tools: TOOL_DEFINITIONS, messages: messages() });
+    const response = await model.respond({ system, tools: input.tools ?? TOOL_DEFINITIONS, messages: messages() });
     usedModel = response.model;
 
     if (response.stopReason === "refusal") {

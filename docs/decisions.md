@@ -358,3 +358,35 @@ Der Anrufer hat die SMS im Gespräch ausdrücklich gewünscht. Der Dispatcher
 behandelt solche Ereignisse (`DIRECT_EVENTS`) gesondert, prüft aber trotzdem,
 ob die Nummer zu einem Kunden gehört, der SMS abbestellt hat. Weiterhin gilt:
 kein Versand am Outbox vorbei.
+
+## 37. Anzahlungen über einen Zahlungsadapter, Demo mit Testzahlung
+
+Stripe Checkout per REST (kein SDK) hinter `lib/payments`; echte Zahlungen nur
+bei `settings.deposits.mode = live` **und** `STRIPE_SECRET_KEY`, sonst eine
+Testzahlungsseite in WerkPlan (`/d/[token]/testzahlung`), die nichts abbucht.
+Die Demo-Werkstatt wird beim Reset auf `mock` gesetzt. Bezahlt gilt eine
+Anzahlung erst durch den signierten Webhook (`checkout.session.completed`),
+nicht durch die Rückkehr-URL. Der Zahlungslink ist ein signiertes Token
+(Entscheidung 23, Art `deposit`) und geht als `deposit_request` durch die
+Outbox.
+
+## 38. Anzahlung nur bei Online-Buchungen, unbezahlt kein Auto-Storno
+
+Anzahlungen entstehen bei Buchungen über Website, KI-Chat und Telefon, wenn
+eine Leistung `services.deposit_cents` hat oder der Kunde mindestens
+`noShowThreshold` Mal nicht erschienen ist (Pauschale, der höhere Betrag
+gilt). Termine, die der Meister selbst anlegt, bekommen keine. Eine
+unbezahlte Anzahlung storniert den Termin nicht automatisch – das Risiko,
+einen zahlungswilligen Kunden zu verlieren, ist größer als der Nutzen; der
+Auftrag zeigt „Anzahlung offen“.
+
+## 39. Storno- und Nichterscheinen-Regeln in der Datenbank
+
+Ob eine Anzahlung erstattet, einbehalten oder hinfällig wird, entscheidet ein
+Trigger auf `jobs` – gleich, ob über Kundenlink, Dashboard oder Mobile-App
+storniert wird: rechtzeitig (≥ `freeCancellationHours`) → `refund_pending`,
+später oder „Nicht erschienen“ → `forfeited`, unbezahlt → `cancelled`. Die
+Erstattung selbst führt WerkPlan über den Adapter aus (pg_cron alle 10
+Minuten, nur wenn etwas fällig ist). „Nicht erschienen“ setzt
+`jobs.no_show_at` + Status `storniert` und zählt `customers.no_show_count`
+per Trigger hoch (Zurücknehmen zählt herunter); nur Owner/Meister dürfen das.

@@ -22,6 +22,7 @@ die Demo-Werkstatt):
 | Mechaniker (App) | `jonas.wittmann.demo@example.com` |
 | Mechaniker (App) | `deniz.aydin.demo@example.com` |
 | Mechaniker (App) | `tim.brandes.demo@example.com` |
+| Inhaber „Kfz-Service Ostend“ (Tarif *Nur Website*, nur `/anbindung`) | `ostend.demo@example.com` |
 
 ## Einrichtung
 
@@ -56,6 +57,22 @@ die Demo-Werkstatt):
 | `RESEND_API_KEY`, `EMAIL_FROM` | E-Mail-Versand | leer → simuliert |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` / `TWILIO_FROM` | SMS-Versand | leer → simuliert |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` | WhatsApp-Versand | leer → simuliert; Vorlage bei Meta freigeben |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Fotos, Sprachnotizen, Dokumentscans (Storage) | **nur Server**; ohne sie keine Uploads (Phase 4/5) |
+| `STT_API_KEY`, `STT_API_URL`, `STT_MODEL` | Spracherkennung der Sprachnotizen | OpenAI-kompatibel (`/audio/transcriptions`), Standard `https://api.openai.com/v1` + `whisper-1`; leer → markiertes Demo-Transkript |
+| `TWILIO_AUTH_TOKEN` (+ Nummer in WerkPlan) | Telefonassistent (Twilio Voice) | Webhooks `/api/phone/v1/twilio/voice` und `/status`; leer → nur Simulator |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Anzahlungen | Webhook `/api/webhooks/stripe` (`checkout.session.completed`); leer oder Modus „Test“ → Testzahlungsseite |
+
+### Ohne Schlüssel starten (Mock-Adapter)
+
+Alles außer der Datenbank läuft ohne externe Schlüssel: Nachrichten landen als
+„Simuliert“ im Postausgang, Sprachnotizen bekommen ein markiertes
+Demo-Transkript, Anrufe laufen über den Text-Simulator (`/telefon/simulator`),
+Anzahlungen über eine Testzahlungsseite, Kalender-Exporte als simulierte
+E-Mail. Ohne `ANTHROPIC_API_KEY` antworten Chat, Telefon, Befundtexte,
+Dokumentscan, Kostenvoranschlag und Wochenbericht ehrlich „KI nicht verbunden“
+(Entscheidung 17) – die Abläufe bleiben bedienbar. Die Demo-Werkstatt ist
+dauerhaft auf `mock` gestellt (Nachrichten, Zahlungen), egal welche Schlüssel
+gesetzt sind.
 
 Zugriff auf das Dashboard erhält, wer in `workshop_members` als `owner` oder
 `meister` eingetragen ist. Keine öffentliche Registrierung. Geheimnisse liegen
@@ -65,7 +82,9 @@ nur in Server-Umgebungsvariablen; kein Schlüssel hat ein `NEXT_PUBLIC_`-Präfix
 
 - `npm run dev` / `npm run build` / `npm run lint`
 - `npm test` — Unit-Tests (Slot-Engine inkl. Sommerzeit, Anforderungen,
-  Auth-Policy, Formatierung, Feature-Flags)
+  Auth-Policy, Formatierung, Feature-Flags, Fahrzeugschein-Felder,
+  Kostenvoranschlag-Summen, Telefon-Sprachmatrix, Anzahlungsregeln,
+  Stripe-Signatur, Analyse-Kennzahlen, iCal)
 - `npm run test:int` — Integrationstests gegen die Demo-Datenbank (räumen auf):
   parallele Buchungen desselben Slots → genau eine gewinnt; KI-Chat bucht auf
   Türkisch; Nachrichtenfluss von der Buchung über Erinnerungslink
@@ -151,11 +170,63 @@ vollständig im **Postausgang** – es wird niemand angeschrieben.
    ein Klick, Einwilligung mit Zeitstempel widerrufen; weitere SMS gehen an
    diesen Kunden nicht mehr raus.
 
+## Demo für Käufer in 5 Minuten (alle Phasen)
+
+Vorher: Demo-Zugang `meister.demo@example.com` / `demo1234` im Browser, auf dem
+Handy Expo Go mit `markus.fischer.demo@example.com`. Website parallel offen.
+
+1. **Online gebucht, mit Anzahlung (40 s).** Website → „Zahnriemenwechsel“ →
+   Termin → beim Fahrzeug „Fahrzeugschein fotografieren“ (Musterbild:
+   `public/demo-media/documents/fahrzeugschein-muster.jpg`) → Felder sind
+   ausgefüllt → buchen. Bestätigungsseite: „Anzahlung jetzt bezahlen“ →
+   Testzahlung. In WerkPlan steht der Termin im Kalender mit „Anzahlung 100 €
+   · bezahlt“.
+2. **Anruf (60 s).** WerkPlan → *Telefonassistent → Anruf simulieren* →
+   „Anruf starten“ → Beispielsatz „Bremsen quietschen…“ → der Assistent stellt
+   sich als KI vor, schlägt Zeiten vor, bucht, schickt SMS. Danach *Anrufe*:
+   Transkript + deutsche Zusammenfassung. Kurmandschi-Beispiel zeigt den
+   Fallback (SMS mit Chat-Link in der Sprache des Anrufers).
+3. **Digitale Annahme (90 s).** Mobile: heutiger Auftrag → „Befund hinzufügen“
+   → Foto, „Dringend“, einsprechen → WerkPlan → Auftrag → *Befunde &
+   Freigaben*: KI-Text in Kundensprache, Preis aus dem Katalog → „Freigabe
+   anfordern“ → Postausgang zeigt die SMS → Link öffnen → „Freigeben“ → im
+   Auftrag steht die Entscheidung mit Zeitstempel.
+4. **Kostenvoranschlag (30 s).** *Kostenvoranschläge* → Problem beschreiben →
+   KI-Entwurf aus dem Katalog → PDF.
+5. **Analyse (40 s).** *Analyse*: Heatmap (Donnerstag schwach), Mechaniker und
+   Hebebühnen, Umsatz nach Kategorie, Nichterscheinen, Quellen, Freigabequote
+   und der KI-Wochenbericht mit konkreten Empfehlungen („Donnerstag füllen…“).
+6. **Nur Website (20 s).** Abmelden, `ostend.demo@example.com` → kein
+   Dashboard, nur *Kalender-Anbindung*: iCal-Abo-Link, E-Mail-Export mit .ics,
+   PV:Manager „noch nicht angebunden“ und das Übertragungsprotokoll.
+
+## Phasen 4–9 im Überblick
+
+| Phase | Wo | Feature-Flag (Tarif) |
+| --- | --- | --- |
+| 4 Digitale Annahme & Freigabe | Mobile „Befunde“, Auftrag → *Befunde & Freigaben*, Kundenseite `/f/…` | `digital_inspection` (Pro), `ai_inspection_text` (AI) |
+| 5 Fahrzeugschein-Scan, Kostenvoranschlag | Kunden → Fahrzeug, Website-Buchung, *Kostenvoranschläge* | `document_scan`, `ai_estimates` (AI) |
+| 6 Telefonassistent | *Telefonassistent* (Anrufe, Simulator, Einstellungen) | `ai_phone` (AI) |
+| 7 Anzahlung, Storno, Nichterscheinen | *Storno & Anzahlung*, Auftrag, Kunden, Kundenseite `/d/…` | `deposits` (Pro) |
+| 8 Analyse & KI-Wochenbericht | *Analyse*, Montags-E-Mail | `analytics` (Pro), `ai_digest` (AI) |
+| 9 Kalender-Anbindung, Nur Website | `/anbindung`, iCal `/api/connectors/ical/…` | `calendar_connector` (Pro, Nur Website) |
+
+Website-Schlüssel der zweiten Demo-Werkstatt (z. B. um die Website im Modus
+„Nur Website“ zu zeigen): `npx tsx scripts/rotate-site-key.ts kfz-service-ostend`
+und den Wert als `WERKPLAN_API_KEY` einer zweiten Website-Instanz setzen.
+
 ## Struktur
 
 - `app/(dashboard)/` — Kalender, Auslastung, Aufträge, Anfragen, Kunden,
   Leistungen, Ressourcen
-- `app/api/public/v1/` — Buchungs-API für die Website
+- `app/api/public/v1/` — Buchungs-API für die Website (inkl. `document-scans`)
+- `app/api/mobile/v1/` — Mobile-API (Befunde, Sprachnotizen, Anfragen annehmen; Supabase-JWT)
+- `app/api/phone/v1/` — Telefon: Twilio-Webhooks und Mock-Anbieter des Simulators
+- `app/(customer)/` — Kundenseiten ohne Login: Termin (`/t`), Freigabe (`/f`), Anzahlung (`/d`)
+- `app/(portal)/anbindung` — Kalender-Anbindung (auch im Tarif „Nur Website“)
+- `lib/inspection/`, `lib/documents/`, `lib/estimates/`, `lib/phone/`, `lib/payments/`,
+  `lib/deposits/`, `lib/analytics/`, `lib/connectors/` — Phasen 4–9
+- `lib/storage/` — privater Supabase Storage (Medien, Dokumente)
 - `lib/scheduling/` — Slot-Engine, Kontext-Loader, Buchungsservice, Zeitzonen
 - `lib/ai/` — KI-Assistent: Modellzugang, Werkzeuge, Prompt, Gesprächsablauf,
   Audit, Spracherkennung (siehe [docs/languages.md](docs/languages.md))

@@ -28,6 +28,7 @@ export const notificationSettingsSchema = z.object({
       phone_chat_link: eventSettingSchema.default({ enabled: true, channels: ["sms"] }),
       deposit_request: eventSettingSchema.default({ enabled: true, channels: ["email", "sms"] }),
       weekly_digest: eventSettingSchema.default({ enabled: true, channels: ["email"] }),
+      calendar_export: eventSettingSchema.default({ enabled: true, channels: ["email"] }),
     })
     .default({
       booking_confirmation: { enabled: true, channels: ["email", "sms"] },
@@ -41,6 +42,7 @@ export const notificationSettingsSchema = z.object({
       phone_chat_link: { enabled: true, channels: ["sms"] },
       deposit_request: { enabled: true, channels: ["email", "sms"] },
       weekly_digest: { enabled: true, channels: ["email"] },
+      calendar_export: { enabled: true, channels: ["email"] },
     }),
 });
 
@@ -69,6 +71,23 @@ export const cancellationPolicySchema = z.object({
   textDe: z.string().max(600),
   textEn: z.string().max(600),
 });
+
+/** Calendar connectors (phase 9): how bookings reach the workshop's own DMS/calendar. */
+export const connectorSettingsSchema = z.object({
+  ical: z
+    .object({
+      enabled: z.boolean(),
+      /** Random id inside the signed feed URL; a new one revokes old subscriptions. */
+      feedId: z.uuid().nullable(),
+    })
+    .default({ enabled: false, feedId: null }),
+  email: z
+    .object({ enabled: z.boolean(), address: z.email().or(z.literal("")) })
+    .default({ enabled: false, address: "" }),
+  dms: z.enum(["none", "pv_manager", "wessels_mueller"]).default("none"),
+});
+
+export type ConnectorSettings = z.infer<typeof connectorSettingsSchema>;
 
 /** Deposits (phase 7). Amounts per service are on the service. */
 export const depositSettingsSchema = z.object({
@@ -149,6 +168,7 @@ export const workshopSettingsSchema = z.object({
   documents: z.object({ retentionDays: z.number().int().min(1).max(365) }).default({ retentionDays: 30 }),
   phone: phoneSettingsSchema.default(phoneSettingsSchema.parse({})),
   deposits: depositSettingsSchema.default(depositSettingsSchema.parse({})),
+  connectors: connectorSettingsSchema.default(connectorSettingsSchema.parse({})),
 });
 
 export type WorkshopSettings = z.infer<typeof workshopSettingsSchema>;
@@ -175,6 +195,7 @@ export function parseWorkshopSettings(raw: unknown): WorkshopSettings {
     documents: section(base.documents, obj.documents ?? {}, { retentionDays: 30 }),
     phone: section(phoneSettingsSchema, obj.phone ?? {}, phoneSettingsSchema.parse({})),
     deposits: section(depositSettingsSchema, obj.deposits ?? {}, depositSettingsSchema.parse({})),
+    connectors: section(connectorSettingsSchema, obj.connectors ?? {}, connectorSettingsSchema.parse({})),
   };
 }
 

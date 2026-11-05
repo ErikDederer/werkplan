@@ -19,6 +19,7 @@ import { normalizePhone } from "@/lib/domain/contact";
 import { getAdapter, PermanentDeliveryError } from "./channels";
 import {
   campaignOf,
+  DIRECT_EVENTS,
   isCampaignEvent,
   purposeOf,
   respectsQuietHours,
@@ -27,7 +28,8 @@ import {
   type SkipReason,
 } from "./events";
 import { chooseChannel, MAX_ATTEMPTS, quietHoursDelay, retryDelayMinutes } from "./policy";
-import { renderMessage } from "./render";
+import { renderMessage, resolveTemplate } from "./render";
+import { renderTemplate } from "./templates";
 import { canTranslate } from "./translate";
 
 type NotificationRow = typeof notifications.$inferSelect;
@@ -154,6 +156,7 @@ async function processOne(
     if (!features.has(isCampaignEvent(event) ? "campaigns" : "notifications")) return skip(db, row, "feature_disabled");
     const pref = preferenceFor(event, settings);
     if (!pref.enabled) return skip(db, row, "event_disabled");
+    if (DIRECT_EVENTS.includes(event)) return sendDirect(db, row, ctx, pref.channels, now);
     if (!row.customerId) return skip(db, row, "no_customer");
 
     const [customer] = await db.select().from(customers).where(eq(customers.id, row.customerId));
@@ -295,6 +298,8 @@ async function isOutdated(
       return job.status === "storniert" ? "job_cancelled" : null;
     case "ready_for_pickup":
       return job.status === "fertig" ? null : "outdated";
+    case "phone_chat_link":
+      return null;
     case "approval_request": {
       if (job.status === "storniert") return "job_cancelled";
       const [open] = await db
@@ -322,5 +327,56 @@ async function isOutdated(
         .limit(1);
       return recent ? "recently_asked" : null;
     }
+  }
+}
+
+/**
+ * Messages a caller asked for during a phone call (chat link): the number
+ * comes from the payload, there may be no customer record. A number that
+ * belongs to a customer who unsubscribed from SMS is still respected.
+ */
+async function sendDirect(
+  db: Db,
+  row: NotificationRow,
+  ctx: WorkshopContext,
+  channels: Channel[],
+  now: Date
+): Promise<Outcome> {
+  const phone = row.payload.phone ? normalizePhone(row.payload.phone) : null;
+  const channel = channels.find((c) => c === "sms" || c === "whatsapp");
+  if (!phone || !channel) return skip(db, row, "no_contact");
+  const optedOut = await db
+    .select({ id: customers.id })
+    .from(customers)
+    .where(and(eq(customers.workshopId, row.workshopId), sql`${channel} = any(${customers.optedOutChannels})`, sql`regexp_replace(${customers.phone}, '[^0-9+]', '', 'g') = ${phone.replace(/[^0-9+]/g, "")}`))
+    .limit(1);
+  if (optedOut.length) return skip(db, row, "opted_out");
+
+  const { workshop, settings, features } = ctx;
+  const { template, language } = await resolveTemplate(
+    db, workshop.id, "phone_chat_link", "sms", row.payload.language ?? "de", features.has("ai_translation") && canTranslate()
+  );
+  const text = renderTemplate(template.body, {
+    werkstatt: workshop.name,
+    werkstatt_telefon: workshop.phone ?? "",
+    chat_link: row.payload.chatUrl ?? "",
+  });
+  const adapter = getAdapter(channel, settings.notifications.deliveryMode);
+  const content = { channel, recipient: phone, language, subject: null, body: text, provider: adapter.provider };
+  try {
+    const result = await adapter.send({
+      to: phone, text, fromName: workshop.name, replyTo: workshop.email, idempotencyKey: row.id, language,
+    });
+    await finish(db, row.id, { ...content, status: "sent", sentAt: new Date(), providerMessageId: result.providerMessageId, lastError: null });
+    return "sent";
+  } catch (err) {
+    const permanent = err instanceof PermanentDeliveryError || row.attempts >= MAX_ATTEMPTS;
+    await finish(db, row.id, {
+      ...content,
+      status: permanent ? "failed" : "queued",
+      lastError: err instanceof Error ? err.message.slice(0, 500) : String(err),
+      scheduledFor: permanent ? row.scheduledFor : new Date(now.getTime() + retryDelayMinutes(row.attempts) * 60_000),
+    });
+    return permanent ? "failed" : "deferred";
   }
 }

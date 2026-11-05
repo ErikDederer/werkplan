@@ -41,6 +41,7 @@ export const PLACEHOLDERS = {
   letzte_inspektion: "Datum der letzten Inspektion",
   freigabe_link: "Link: Zusatzarbeiten ansehen und freigeben",
   anzahl_befunde: "Anzahl der Positionen zur Freigabe",
+  chat_link: "Link zum Chat in der Sprache des Anrufers",
 } as const;
 
 export type Placeholder = keyof typeof PLACEHOLDERS;
@@ -63,6 +64,7 @@ export const TEMPLATE_PLACEHOLDERS: Record<TemplateKey, Placeholder[]> = {
   campaign_tyres_autumn: [...COMMON, "buchungs_link"],
   campaign_service: [...COMMON, "letzte_inspektion", "buchungs_link"],
   approval_request: [...COMMON, "freigabe_link", "anzahl_befunde"],
+  phone_chat_link: ["werkstatt", "werkstatt_telefon", "chat_link"],
 };
 
 export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
@@ -78,6 +80,7 @@ export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   campaign_tyres_autumn: "Kampagne Winterreifen (Herbst)",
   campaign_service: "Kampagne Inspektion",
   approval_request: "Freigabe Zusatzarbeiten",
+  phone_chat_link: "Chat-Link nach Anruf",
 };
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATE_LABELS) as TemplateKey[];
@@ -567,7 +570,18 @@ Your team at {{werkstatt}}`,
       },
     },
   },
+  phone_chat_link: {
+    de: {
+      email: { subject: "Ihr Link zu unserem Chat", body: "Vielen Dank für Ihren Anruf bei {{werkstatt}}. Hier können Sie uns in Ihrer Sprache schreiben:\n{{chat_link}}" },
+      sms: { subject: null, body: "{{werkstatt}}: Danke für Ihren Anruf. Schreiben Sie uns hier in Ihrer Sprache: {{chat_link}}" },
+    },
+    en: {
+      email: { subject: "Your link to our chat", body: "Thank you for calling {{werkstatt}}. You can write to us in your language here:\n{{chat_link}}" },
+      sms: { subject: null, body: "{{werkstatt}}: Thanks for your call. Write to us in your language here: {{chat_link}}" },
+    },
+  },
 };
+
 
 
 const PLACEHOLDER_RE = /\{\{\s*([a-z_]+)\s*\}\}/g;

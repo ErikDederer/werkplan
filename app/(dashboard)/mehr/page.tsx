@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, FileText, Megaphone, MessageSquareText, Tags, Users, Warehouse } from "lucide-react";
+import { ChevronRight, FileText, Megaphone, PhoneCall, MessageSquareText, Tags, Users, Warehouse } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Mehr",
@@ -10,6 +10,7 @@ export const metadata: Metadata = {
 const COMMUNICATION = [
   { href: "/nachrichten", label: "Nachrichten", text: "Postausgang, Vorlagen, Einstellungen", icon: MessageSquareText },
   { href: "/kampagnen", label: "Kampagnen", text: "HU, Reifenwechsel, Inspektion", icon: Megaphone },
+  { href: "/telefon", label: "Telefonassistent", text: "Anrufe, Simulator, Einstellungen", icon: PhoneCall },
 ];
 
 const LINKS = [

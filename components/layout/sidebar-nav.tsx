@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Calendar,
+  BarChart3,
   ClipboardList,
   FileText,
   Gauge,
@@ -29,6 +30,7 @@ const NAV_GROUPS = [
       { href: "/auftraege", label: "Aufträge", icon: ClipboardList },
       { href: "/anfragen", label: "Anfragen", icon: Inbox },
       { href: "/kostenvoranschlaege", label: "Kostenvoranschläge", icon: FileText },
+      { href: "/analytik", label: "Analyse", icon: BarChart3 },
     ],
   },
   {

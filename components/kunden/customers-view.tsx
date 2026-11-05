@@ -30,7 +30,7 @@ function HuBadge({ date, today }: { date: string | null; today: string }) {
 const CHANNEL_LABELS: Record<string, string> = { email: "E-Mail", sms: "SMS", whatsapp: "WhatsApp" };
 const PURPOSE_LABELS: Record<string, string> = { transactional: "Terminhinweise", marketing: "Angebote & Erinnerungen" };
 
-export function CustomersView({ customers, today }: { customers: CustomerOverview[]; today: string }) {
+export function CustomersView({ customers, today, scanEnabled = false }: { customers: CustomerOverview[]; today: string; scanEnabled?: boolean }) {
   const [search, setSearch] = useState("");
   const [huOnly, setHuOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -206,7 +206,7 @@ export function CustomersView({ customers, today }: { customers: CustomerOvervie
         </SheetContent>
       </Sheet>
 
-      <VehicleDialog vehicle={editVehicle} onOpenChange={(next) => !next && setEditVehicle(null)} />
+      <VehicleDialog vehicle={editVehicle} scanEnabled={scanEnabled} onOpenChange={(next) => !next && setEditVehicle(null)} />
     </div>
   );
 }

@@ -257,3 +257,43 @@ Untergrenze aus den Katalogpreisen.
 Inspektions- oder Ölwechsel-Auftrags (Status „Fertig“) per Trigger
 aktualisiert. Kilometerschätzung: tatsächliche Fahrleistung zwischen letzter
 Inspektion und letztem bekannten Stand, sonst 13.000 km/Jahr.
+
+---
+
+## 27. Spracherkennung hinter einem Adapter, OpenAI-kompatibel
+
+Sprachnotizen der Mechaniker laufen über `lib/ai/speech` (`SpeechToText`). Die
+echte Implementierung spricht die OpenAI-kompatible Schnittstelle
+`/audio/transcriptions` (`STT_API_URL`, `STT_API_KEY`, `STT_MODEL`) – das bieten
+OpenAI, Azure OpenAI und selbst betriebene Whisper-Server (z. B. in einem
+EU-Rechenzentrum). Ohne Schlüssel liefert der Mock einen fest hinterlegten
+Demo-Satz, der überall als „Transkription simuliert“ markiert ist.
+
+## 28. Mobile-API mit Supabase-JWT, Medien im privaten Storage
+
+`/api/mobile/v1/*` prüft das Supabase-Zugriffstoken der App und lädt die
+Mitgliedschaft wie das Dashboard (gleiche Isolation, Mechaniker nur eigene
+Aufträge). Fotos und Sprachnotizen landen im privaten Bucket
+`inspection-media` unter `<workshop_id>/…`; schreiben darf nur der Server
+(`SUPABASE_SERVICE_ROLE_KEY`, nur serverseitig), lesen Mitglieder per RLS auf
+`storage.objects`. Kunden sehen Fotos nur über kurzlebige signierte URLs.
+Demo-Fotos sind Platzhalter unter `/demo-media` (Pfad `demo/…`). Die App nimmt
+Anfragen jetzt über `POST /booking-requests/:id/accept` mit der Slot-Engine an
+(erfüllt Entscheidung 12).
+
+## 29. Freigabe pro Befund, Entscheidung am Auftrag
+
+Befunde haben Dringlichkeit rot/gelb/grün; grün ist nur Hinweis ohne
+Entscheidung. Die KI schreibt den Kundentext in der Kundensprache plus deutsche
+Kontrollfassung und schlägt eine Katalogleistung vor; den Preis setzt der
+Server aus dem Katalog, der Meister kann ihn ändern. Die Entscheidung des
+Kunden steht am Befund (`approved`/`declined` + Zeitstempel) und als Zeile in
+der Auftragsnotiz. Freigegebene Arbeiten verlängern den Termin **nicht**
+automatisch (keine `job_services`-Zeile), weil das die Planung anderer Aufträge
+verschieben könnte – der Meister plant sie bewusst ein.
+
+## 30. expo-audio statt expo-av
+
+SDK 54 empfiehlt `expo-audio` (expo-av ist abgekündigt); beide laufen in Expo
+Go. `expo-asset` ist direkt auf die SDK-54-Version gepinnt, weil `expo-audio`
+sonst eine zu neue Version nachzieht und der Bundle-Build bricht.

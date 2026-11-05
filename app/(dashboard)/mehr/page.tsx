@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BarChart3, ChevronRight, FileText, Megaphone, PhoneCall, ShieldCheck, MessageSquareText, Tags, Users, Warehouse } from "lucide-react";
+import { BarChart3, CalendarSync, ChevronRight, FileText, Megaphone, PhoneCall, ShieldCheck, MessageSquareText, Tags, Users, Warehouse } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Mehr",
@@ -19,6 +19,7 @@ const LINKS = [
   { href: "/kunden", label: "Kunden & Fahrzeuge", text: "Kontakte, Fahrzeuge, HU-Termine", icon: Users },
   { href: "/leistungen", label: "Leistungen", text: "Katalog mit Dauer und Preisen", icon: Tags },
   { href: "/ressourcen", label: "Ressourcen", text: "Mechaniker, Arbeitsplätze, Öffnungszeiten", icon: Warehouse },
+  { href: "/anbindung", label: "Kalender-Anbindung", text: "iCal-Abo, E-Mail-Export, DMS", icon: CalendarSync },
   { href: "/einstellungen", label: "Storno & Anzahlung", text: "Stornobedingungen, Anzahlungen, Nichterscheinen", icon: ShieldCheck },
 ];
 

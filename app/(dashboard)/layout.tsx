@@ -25,6 +25,9 @@ export default async function DashboardLayout({
           direkt an Ihr bestehendes Werkstattsystem übertragen. Für Kalender,
           Aufträge und Auslastung wechseln Sie bitte in einen WerkPlan-Tarif.
         </p>
+        <a href="/anbindung" className="font-medium text-primary underline-offset-4 hover:underline">
+          Zur Kalender-Anbindung (iCal-Abo, E-Mail-Export, Übertragungsprotokoll)
+        </a>
       </main>
     );
   }

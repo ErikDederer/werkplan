@@ -9,6 +9,7 @@ import { findFreeSlots, findSlotAt } from "@/lib/scheduling/engine";
 import { computeRequirements } from "@/lib/scheduling/requirements";
 import { addDays, utcToZoned } from "@/lib/scheduling/time";
 import { ApiError } from "./auth";
+import { confirmScan } from "@/lib/documents/scan";
 
 /** Bump when the consent wording on the website changes (stored per consent). */
 export const CONSENT_VERSION = "de-2026-10";
@@ -40,6 +41,8 @@ export const publicBookingSchema = z.object({
     })
     .default({ reminders: [], marketing: [] }),
   source: z.enum(["website", "ai_chat"]).default("website"),
+  /** Scan from POST /document-scans whose data the customer confirmed in the form. */
+  documentScanId: z.uuid().optional().nullable(),
 });
 
 export type PublicBookingInput = z.infer<typeof publicBookingSchema>;
@@ -154,6 +157,19 @@ export async function createPublicBooking(
         vehicleId: booked.vehicleId,
       })
       .returning({ id: bookingRequests.id });
+    if (input.documentScanId) {
+      await confirmScan(db, workshop.id, input.documentScanId, {
+        confirmed: {
+          licensePlate: input.vehicle.licensePlate.toUpperCase(),
+          make: input.vehicle.make,
+          model: input.vehicle.model,
+          hsn: input.vehicle.hsn ?? null,
+          tsn: input.vehicle.tsn?.toUpperCase() ?? null,
+        },
+        vehicleId: booked.vehicleId,
+        customerId: booked.customerId,
+      }).catch((err) => console.error("[booking] scan link failed", err));
+    }
     return {
       ...result(row.id, "booked"),
       endsAt: booked.endsAt.toISOString(),

@@ -106,6 +106,8 @@ export const workshopSettingsSchema = z.object({
     .default([]),
   notifications: notificationSettingsSchema.default(notificationSettingsSchema.parse({})),
   campaigns: campaignSettingsSchema.default(campaignSettingsSchema.parse({})),
+  /** Scanned documents: images are deleted this many days after confirmation (phase 5). */
+  documents: z.object({ retentionDays: z.number().int().min(1).max(365) }).default({ retentionDays: 30 }),
 });
 
 export type WorkshopSettings = z.infer<typeof workshopSettingsSchema>;
@@ -129,6 +131,7 @@ export function parseWorkshopSettings(raw: unknown): WorkshopSettings {
     faq: section(base.faq, obj.faq, []),
     notifications: section(notificationSettingsSchema, obj.notifications ?? {}, notificationSettingsSchema.parse({})),
     campaigns: section(campaignSettingsSchema, obj.campaigns ?? {}, campaignSettingsSchema.parse({})),
+    documents: section(base.documents, obj.documents ?? {}, { retentionDays: 30 }),
   };
 }
 

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Calendar,
   ClipboardList,
+  FileText,
   Gauge,
   Inbox,
   Megaphone,
@@ -25,6 +26,7 @@ const NAV_GROUPS = [
       { href: "/auslastung", label: "Auslastung", icon: Gauge },
       { href: "/auftraege", label: "Aufträge", icon: ClipboardList },
       { href: "/anfragen", label: "Anfragen", icon: Inbox },
+      { href: "/kostenvoranschlaege", label: "Kostenvoranschläge", icon: FileText },
     ],
   },
   {

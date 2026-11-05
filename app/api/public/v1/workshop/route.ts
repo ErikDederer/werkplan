@@ -9,7 +9,7 @@ export async function GET(request: Request) {
     await enforceRateLimit(`info:${workshop.id}:${clientIp(request)}`, 120, 60);
     const info = await getPublicWorkshopInfo(getDb(), workshop);
     // Lets the site show the chat launcher only when the plan includes it.
-    return Response.json({ ...info, assistantEnabled: features.has("ai_chat") }, { headers: { "Cache-Control": "private, max-age=60" } });
+    return Response.json({ ...info, assistantEnabled: features.has("ai_chat"), documentScanEnabled: features.has("document_scan") }, { headers: { "Cache-Control": "private, max-age=60" } });
   } catch (err) {
     return errorResponse(err);
   }

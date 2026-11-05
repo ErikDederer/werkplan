@@ -297,3 +297,31 @@ verschieben könnte – der Meister plant sie bewusst ein.
 SDK 54 empfiehlt `expo-audio` (expo-av ist abgekündigt); beide laufen in Expo
 Go. `expo-asset` ist direkt auf die SDK-54-Version gepinnt, weil `expo-audio`
 sonst eine zu neue Version nachzieht und der Bundle-Build bricht.
+
+## 31. Fahrzeugschein-Scan: nur Fahrzeugdaten, Bestätigung durch den Menschen
+
+Claude Vision liest aus der Zulassungsbescheinigung Teil I ausschließlich
+Fahrzeugfelder (A, B, 2.1, 2.2, D.1, D.3, E, ggf. HU); Halter und Anschrift
+werden weder angefragt noch gespeichert. Der Server prüft jedes Feld gegen das
+amtliche Format (FIN 17 Zeichen ohne I/O/Q, HSN 4 Ziffern, TSN 3 Zeichen,
+ISO-Datum) und verwirft Unpassendes statt zu raten. Auf ein Fahrzeug gelangt
+nur, was ein Mensch im Formular gesehen und gespeichert hat (`confirmed`).
+Ohne Modellzugang meldet die Oberfläche ehrlich „von Hand eintragen“.
+
+## 32. Aufbewahrung von Dokumentbildern per Storage-API
+
+Bilder liegen im privaten Bucket `documents` (Lesen nur Owner/Meister per
+RLS). Unbestätigte Scans werden nach 24 h gelöscht, bestätigte nach
+`settings.documents.retentionDays` (Standard 30). Weil Supabase das Löschen
+aus `storage.objects` per SQL sperrt, ruft pg_cron täglich
+`/api/internal/retention/run` (Vault-Secret wie Entscheidung 20); die
+extrahierten Felder bleiben am Scan, das Bild nicht.
+
+## 33. Kostenvoranschlag: Katalog als einzige Preisquelle, PDF ohne Browser
+
+Die KI wählt nur Leistungen und Mengen aus dem Katalog; Preis (Obergrenze der
+Spanne – ein Kostenvoranschlag soll später nicht unterboten werden müssen) und
+Dauer setzt der Server. Freie Positionen (Teile) fügt der Meister hinzu.
+Nummern `KV-<Jahr>-<laufend>` je Werkstatt. Das PDF erzeugt `pdf-lib` mit
+Standardschrift serverseitig; Zeichen außerhalb WinAnsi werden
+transliteriert (z. B. „ı“ → „i“). Hinweis auf Unverbindlichkeit nach § 649 BGB.

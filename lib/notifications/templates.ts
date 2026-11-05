@@ -44,6 +44,9 @@ export const PLACEHOLDERS = {
   chat_link: "Link zum Chat in der Sprache des Anrufers",
   anzahlung_betrag: "Betrag der Anzahlung",
   anzahlung_link: "Link: Anzahlung bezahlen",
+  woche: "Berichtswoche",
+  empfehlungen: "Empfehlungen der KI (Liste)",
+  dashboard_link: "Link zur Analyse in WerkPlan",
 } as const;
 
 export type Placeholder = keyof typeof PLACEHOLDERS;
@@ -68,6 +71,7 @@ export const TEMPLATE_PLACEHOLDERS: Record<TemplateKey, Placeholder[]> = {
   approval_request: [...COMMON, "freigabe_link", "anzahl_befunde"],
   phone_chat_link: ["werkstatt", "werkstatt_telefon", "chat_link"],
   deposit_request: [...APPOINTMENT, "storno_stunden", "anzahlung_betrag", "anzahlung_link"],
+  weekly_digest: ["werkstatt", "woche", "empfehlungen", "dashboard_link"],
 };
 
 export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
@@ -85,6 +89,7 @@ export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   approval_request: "Freigabe Zusatzarbeiten",
   phone_chat_link: "Chat-Link nach Anruf",
   deposit_request: "Anzahlung anfordern",
+  weekly_digest: "Wochenbericht an die Werkstatt",
 };
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATE_LABELS) as TemplateKey[];
@@ -626,7 +631,40 @@ Your team at {{werkstatt}}`,
       },
     },
   },
+  weekly_digest: {
+    de: {
+      email: {
+        subject: "{{werkstatt}}: Wochenbericht {{woche}}",
+        body: `Guten Morgen,
+
+hier sind die Empfehlungen für diese Woche – berechnet aus den Kennzahlen der Vorwoche ({{woche}}):
+
+{{empfehlungen}}
+
+Alle Zahlen und Diagramme: {{dashboard_link}}
+
+Ihr WerkPlan`,
+      },
+      sms: { subject: null, body: "{{werkstatt}}: Wochenbericht {{woche}} ist da: {{dashboard_link}}" },
+    },
+    en: {
+      email: {
+        subject: "{{werkstatt}}: weekly report {{woche}}",
+        body: `Good morning,
+
+here are this week's recommendations, based on last week's figures ({{woche}}):
+
+{{empfehlungen}}
+
+All figures and charts: {{dashboard_link}}
+
+Your WerkPlan`,
+      },
+      sms: { subject: null, body: "{{werkstatt}}: weekly report {{woche}}: {{dashboard_link}}" },
+    },
+  },
 };
+
 
 
 

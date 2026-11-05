@@ -27,6 +27,7 @@ export const notificationSettingsSchema = z.object({
       approval_request: eventSettingSchema.default({ enabled: true, channels: ["sms", "whatsapp", "email"] }),
       phone_chat_link: eventSettingSchema.default({ enabled: true, channels: ["sms"] }),
       deposit_request: eventSettingSchema.default({ enabled: true, channels: ["email", "sms"] }),
+      weekly_digest: eventSettingSchema.default({ enabled: true, channels: ["email"] }),
     })
     .default({
       booking_confirmation: { enabled: true, channels: ["email", "sms"] },
@@ -39,6 +40,7 @@ export const notificationSettingsSchema = z.object({
       approval_request: { enabled: true, channels: ["sms", "whatsapp", "email"] },
       phone_chat_link: { enabled: true, channels: ["sms"] },
       deposit_request: { enabled: true, channels: ["email", "sms"] },
+      weekly_digest: { enabled: true, channels: ["email"] },
     }),
 });
 

@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db/client";
 import {
+  aiDigests,
   communicationConsents,
   customers,
   deposits,
@@ -30,7 +31,9 @@ import {
 } from "./events";
 import { chooseChannel, MAX_ATTEMPTS, quietHoursDelay, retryDelayMinutes } from "./policy";
 import { renderMessage, resolveTemplate } from "./render";
-import { renderTemplate } from "./templates";
+import { DEFAULT_TEMPLATES, renderTemplate } from "./templates";
+import { appUrl } from "./links";
+import { addDays } from "@/lib/scheduling/time";
 import { canTranslate } from "./translate";
 
 type NotificationRow = typeof notifications.$inferSelect;
@@ -300,6 +303,7 @@ async function isOutdated(
     case "ready_for_pickup":
       return job.status === "fertig" ? null : "outdated";
     case "phone_chat_link":
+    case "weekly_digest":
       return null;
     case "deposit_request": {
       if (job.status === "storniert") return "job_cancelled";
@@ -352,30 +356,55 @@ async function sendDirect(
   channels: Channel[],
   now: Date
 ): Promise<Outcome> {
-  const phone = row.payload.phone ? normalizePhone(row.payload.phone) : null;
-  const channel = channels.find((c) => c === "sms" || c === "whatsapp");
-  if (!phone || !channel) return skip(db, row, "no_contact");
-  const optedOut = await db
-    .select({ id: customers.id })
-    .from(customers)
-    .where(and(eq(customers.workshopId, row.workshopId), sql`${channel} = any(${customers.optedOutChannels})`, sql`regexp_replace(${customers.phone}, '[^0-9+]', '', 'g') = ${phone.replace(/[^0-9+]/g, "")}`))
-    .limit(1);
-  if (optedOut.length) return skip(db, row, "opted_out");
-
   const { workshop, settings, features } = ctx;
-  const { template, language } = await resolveTemplate(
-    db, workshop.id, "phone_chat_link", "sms", row.payload.language ?? "de", features.has("ai_translation") && canTranslate()
-  );
-  const text = renderTemplate(template.body, {
-    werkstatt: workshop.name,
-    werkstatt_telefon: workshop.phone ?? "",
-    chat_link: row.payload.chatUrl ?? "",
-  });
+  let channel: Channel | undefined;
+  let recipient: string | null = null;
+  let vars: Record<string, string>;
+  let language = "de";
+  let subject: string | null = null;
+  let text: string;
+
+  if (row.event === "weekly_digest") {
+    channel = channels.includes("email") ? "email" : undefined;
+    recipient = row.payload.email ?? null;
+    if (!channel || !recipient || !row.payload.digestId) return skip(db, row, "no_contact");
+    const [digest] = await db.select().from(aiDigests).where(eq(aiDigests.id, row.payload.digestId));
+    if (!digest || digest.recommendations.length === 0) return skip(db, row, "outdated");
+    const de = (d: string) => d.split("-").reverse().join(".");
+    vars = {
+      werkstatt: workshop.name,
+      woche: `${de(digest.weekStart)}–${de(addDays(digest.weekStart, 6))}`,
+      empfehlungen: digest.recommendations.map((r, i) => `${i + 1}. ${r.title}\n   ${r.detail}${r.metric ? `\n   (${r.metric})` : ""}`).join("\n\n"),
+      dashboard_link: `${appUrl()}/analytik`,
+    };
+    const t = DEFAULT_TEMPLATES.weekly_digest.de.email;
+    subject = renderTemplate(t.subject ?? "", vars);
+    text = renderTemplate(t.body, vars);
+  } else {
+    // phone_chat_link: SMS to the caller, who asked for it during the call.
+    const phone = row.payload.phone ? normalizePhone(row.payload.phone) : null;
+    channel = channels.find((c) => c === "sms" || c === "whatsapp");
+    if (!phone || !channel) return skip(db, row, "no_contact");
+    recipient = phone;
+    const optedOut = await db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(and(eq(customers.workshopId, row.workshopId), sql`${channel} = any(${customers.optedOutChannels})`, sql`regexp_replace(${customers.phone}, '[^0-9+]', '', 'g') = ${phone.replace(/[^0-9+]/g, "")}`))
+      .limit(1);
+    if (optedOut.length) return skip(db, row, "opted_out");
+    const resolved = await resolveTemplate(
+      db, workshop.id, "phone_chat_link", "sms", row.payload.language ?? "de", features.has("ai_translation") && canTranslate()
+    );
+    language = resolved.language;
+    vars = { werkstatt: workshop.name, werkstatt_telefon: workshop.phone ?? "", chat_link: row.payload.chatUrl ?? "" };
+    text = renderTemplate(resolved.template.body, vars);
+  }
+
   const adapter = getAdapter(channel, settings.notifications.deliveryMode);
-  const content = { channel, recipient: phone, language, subject: null, body: text, provider: adapter.provider };
+  const content = { channel, recipient, language, subject, body: text, provider: adapter.provider };
   try {
     const result = await adapter.send({
-      to: phone, text, fromName: workshop.name, replyTo: workshop.email, idempotencyKey: row.id, language,
+      to: recipient, subject, text, fromName: workshop.name, replyTo: workshop.email, idempotencyKey: row.id, language,
     });
     await finish(db, row.id, { ...content, status: "sent", sentAt: new Date(), providerMessageId: result.providerMessageId, lastError: null });
     return "sent";

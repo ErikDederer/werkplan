@@ -17,6 +17,7 @@ export const NOTIFICATION_EVENTS = [
   "approval_request",
   "phone_chat_link",
   "deposit_request",
+  "weekly_digest",
 ] as const;
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
@@ -31,7 +32,7 @@ export type Channel = (typeof CHANNELS)[number];
 export type NotificationStatus = "queued" | "sending" | "sent" | "failed" | "skipped" | "cancelled";
 
 /** Sent to a recipient in the payload, not to a customer record (no consent lookup; requested by the person). */
-export const DIRECT_EVENTS: readonly NotificationEvent[] = ["phone_chat_link"];
+export const DIRECT_EVENTS: readonly NotificationEvent[] = ["phone_chat_link", "weekly_digest"];
 
 export function isCampaignEvent(event: NotificationEvent): event is CampaignEvent {
   return event.startsWith("campaign_");
@@ -68,6 +69,7 @@ export const EVENT_LABELS: Record<NotificationEvent, string> = {
   approval_request: "Freigabe Zusatzarbeiten",
   phone_chat_link: "Chat-Link nach Anruf",
   deposit_request: "Anzahlung anfordern",
+  weekly_digest: "Wochenbericht an die Werkstatt",
 };
 
 export const EVENT_DESCRIPTIONS: Record<NotificationEvent, string> = {
@@ -84,6 +86,7 @@ export const EVENT_DESCRIPTIONS: Record<NotificationEvent, string> = {
   approval_request: "Wenn der Meister Befunde aus der Fahrzeugannahme zur Freigabe schickt (Link mit Fotos, Preis und Freigabe pro Position).",
   phone_chat_link: "Wenn der Telefonassistent eine Sprache nicht gut genug sprechen kann und der Anrufer lieber schreibt: SMS mit Link zum Chat in seiner Sprache.",
   deposit_request: "Direkt nach einer Online-Buchung mit Anzahlung (lange/teure Leistungen oder wiederholtes Nichterscheinen): Zahlungslink und Stornobedingungen.",
+  weekly_digest: "Montags an die E-Mail-Adresse der Werkstatt: Kennzahlen der Vorwoche und 3–5 KI-Empfehlungen (nur Aggregate, keine Kundendaten).",
 };
 
 export const CHANNEL_LABELS: Record<Channel, string> = {

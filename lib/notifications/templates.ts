@@ -39,6 +39,8 @@ export const PLACEHOLDERS = {
   buchungs_link: "Link zur Online-Buchung",
   hu_monat: "Monat der fälligen HU",
   letzte_inspektion: "Datum der letzten Inspektion",
+  freigabe_link: "Link: Zusatzarbeiten ansehen und freigeben",
+  anzahl_befunde: "Anzahl der Positionen zur Freigabe",
 } as const;
 
 export type Placeholder = keyof typeof PLACEHOLDERS;
@@ -60,6 +62,7 @@ export const TEMPLATE_PLACEHOLDERS: Record<TemplateKey, Placeholder[]> = {
   campaign_tyres_spring: [...COMMON, "buchungs_link"],
   campaign_tyres_autumn: [...COMMON, "buchungs_link"],
   campaign_service: [...COMMON, "letzte_inspektion", "buchungs_link"],
+  approval_request: [...COMMON, "freigabe_link", "anzahl_befunde"],
 };
 
 export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
@@ -74,6 +77,7 @@ export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   campaign_tyres_spring: "Kampagne Sommerreifen (Frühjahr)",
   campaign_tyres_autumn: "Kampagne Winterreifen (Herbst)",
   campaign_service: "Kampagne Inspektion",
+  approval_request: "Freigabe Zusatzarbeiten",
 };
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATE_LABELS) as TemplateKey[];
@@ -523,7 +527,48 @@ Phone {{werkstatt_telefon}}`,
       },
     },
   },
+  approval_request: {
+    de: {
+      email: {
+        subject: "Ihr {{fahrzeug}}: {{anzahl_befunde}} Position(en) zur Freigabe",
+        body: `Guten Tag {{kunde}},
+
+bei der Durchsicht Ihres {{fahrzeug}} ({{kennzeichen}}) ist uns etwas aufgefallen. Fotos, eine kurze Erklärung und den Preis finden Sie hier:
+
+{{freigabe_link}}
+
+Bitte geben Sie jede Position frei oder lehnen Sie sie ab – wir arbeiten nur an dem, was Sie freigeben. Bei Fragen rufen Sie uns gern an: {{werkstatt_telefon}}.
+
+Viele Grüße
+Ihr Team von {{werkstatt}}`,
+      },
+      sms: {
+        subject: null,
+        body: "{{werkstatt}}: Bei Ihrem {{fahrzeug}} ({{kennzeichen}}) haben wir {{anzahl_befunde}} Position(en) gefunden. Fotos, Preis und Freigabe: {{freigabe_link}}",
+      },
+    },
+    en: {
+      email: {
+        subject: "Your {{fahrzeug}}: {{anzahl_befunde}} item(s) awaiting your approval",
+        body: `Hello {{kunde}},
+
+while inspecting your {{fahrzeug}} ({{kennzeichen}}) we noticed something. You can see photos, a short explanation and the price here:
+
+{{freigabe_link}}
+
+Please approve or decline each item – we only carry out the work you approve. If you have questions, just call us: {{werkstatt_telefon}}.
+
+Kind regards
+Your team at {{werkstatt}}`,
+      },
+      sms: {
+        subject: null,
+        body: "{{werkstatt}}: We found {{anzahl_befunde}} item(s) on your {{fahrzeug}} ({{kennzeichen}}). Photos, price and approval: {{freigabe_link}}",
+      },
+    },
+  },
 };
+
 
 const PLACEHOLDER_RE = /\{\{\s*([a-z_]+)\s*\}\}/g;
 

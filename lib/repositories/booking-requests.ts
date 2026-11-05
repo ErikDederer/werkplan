@@ -2,9 +2,7 @@ import "server-only";
 import { and, asc, count, eq } from "drizzle-orm";
 import { getStaffScope } from "@/lib/db/staff-client";
 import { bookingRequests } from "@/lib/db/schema";
-import { bookAppointment, UnknownServiceError } from "@/lib/scheduling/booking";
-import { loadServices } from "@/lib/scheduling/context";
-import { zonedToUtc } from "@/lib/scheduling/time";
+import { acceptBookingRequestFor } from "@/lib/scheduling/accept-request";
 import { getJob } from "./jobs";
 import { getCurrentWorkshop } from "./workshops";
 import type { BookingRequest, Job } from "./types";
@@ -66,21 +64,6 @@ export async function countPendingBookingRequests(): Promise<number> {
   return row?.n ?? 0;
 }
 
-async function getPendingRequest(id: string) {
-  const { db, workshopId } = await getStaffScope();
-  const [request] = await db
-    .select()
-    .from(bookingRequests)
-    .where(
-      and(
-        eq(bookingRequests.id, id),
-        eq(bookingRequests.workshopId, workshopId)
-      )
-    );
-  if (!request) throw new Error("Anfrage nicht gefunden.");
-  return request;
-}
-
 /**
  * Books the request through the slot engine — mechanic and bay are
  * assigned automatically — at the requested time or at `startsAt` if staff
@@ -90,62 +73,20 @@ export async function acceptBookingRequest(
   id: string,
   startsAt?: Date
 ): Promise<Job> {
-  const request = await getPendingRequest(id);
   const { db, workshopId } = await getStaffScope();
-
-  const serviceIds = request.serviceId
-    ? [request.serviceId]
-    : (await loadServices(db, workshopId, { slugs: [request.serviceType] })).map((s) => s.id);
-  if (serviceIds.length === 0) throw new UnknownServiceError();
-
   const workshop = await getCurrentWorkshop();
-  const booked = await bookAppointment(db, {
-    workshopId,
-    serviceIds,
-    startsAt:
-      startsAt ??
-      request.startsAt ??
-      zonedToUtc(request.requestedDate, request.requestedSlot, workshop.timezone),
-    customer: {
-      name: request.customerName,
-      phone: request.phone,
-      email: request.email,
-      preferredLanguage: request.preferredLanguage,
-    },
-    vehicle: {
-      licensePlate: request.licensePlate,
-      make: request.vehicleMake,
-      model: request.vehicleModel,
-      hsn: request.vehicleHsn,
-      tsn: request.vehicleTsn,
-      mileageKm: request.mileageKm,
-    },
-    notes: request.note,
-    source: request.source === "phone" ? "phone" : request.source === "ai_chat" ? "ai_chat" : "website",
-    createdByAi: request.source === "ai_chat",
-    actor: "staff",
-  });
-
-  await db
-    .update(bookingRequests)
-    .set({
-      status: "angenommen",
-      jobId: booked.jobId,
-      customerId: booked.customerId,
-      vehicleId: booked.vehicleId,
-    })
-    .where(eq(bookingRequests.id, request.id));
-
-  const job = await getJob(booked.jobId);
+  const { jobId } = await acceptBookingRequestFor(db, { id: workshopId, timezone: workshop.timezone }, id, startsAt);
+  const job = await getJob(jobId);
   if (!job) throw new Error("Auftrag nicht gefunden.");
   return job;
 }
 
 export async function declineBookingRequest(id: string): Promise<void> {
-  const request = await getPendingRequest(id);
-  const { db } = await getStaffScope();
-  await db
+  const { db, workshopId } = await getStaffScope();
+  const updated = await db
     .update(bookingRequests)
     .set({ status: "abgelehnt" })
-    .where(eq(bookingRequests.id, request.id));
+    .where(and(eq(bookingRequests.id, id), eq(bookingRequests.workshopId, workshopId)))
+    .returning({ id: bookingRequests.id });
+  if (updated.length === 0) throw new Error("Anfrage nicht gefunden.");
 }

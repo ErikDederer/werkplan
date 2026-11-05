@@ -17,7 +17,7 @@ import { placeholdersIn, type Template } from "./templates";
  * placeholder is rejected and the caller falls back to English.
  */
 
-const LANGUAGE_NAMES: Record<string, string> = {
+export const LANGUAGE_NAMES: Record<string, string> = {
   tr: "Turkish", ru: "Russian", uk: "Ukrainian", pl: "Polish", ar: "Arabic", ro: "Romanian",
   it: "Italian", el: "Greek", hr: "Croatian", sr: "Serbian (Latin script)", bs: "Bosnian",
   bg: "Bulgarian", sq: "Albanian", fa: "Persian (Farsi)", ku: "Kurdish (Kurmanji, Latin script)",

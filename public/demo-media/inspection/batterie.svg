@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Starterbatterie – Starttest 61 %">
+  <defs><radialGradient id="g" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#4a4f57"/><stop offset="1" stop-color="#16181b"/></radialGradient></defs>
+  <rect width="800" height="600" fill="url(#g)"/>
+  <rect x="230" y="190" width="340" height="210" rx="14" fill="#2b2f36"/>
+  <rect x="230" y="190" width="340" height="44" rx="14" fill="#3b4049"/>
+  <rect x="280" y="160" width="44" height="34" rx="5" fill="#b0423a"/><rect x="476" y="160" width="44" height="34" rx="5" fill="#2d4f88"/>
+  <text x="302" y="225" fill="#fff" font-size="26" text-anchor="middle" font-family="Helvetica, Arial">+</text>
+  <text x="498" y="225" fill="#fff" font-size="26" text-anchor="middle" font-family="Helvetica, Arial">–</text>
+  <text x="400" y="320" fill="#d8dbe0" font-size="28" text-anchor="middle" font-family="Helvetica, Arial" font-weight="700">12 V · 70 Ah AGM</text>
+  <rect x="610" y="230" width="150" height="190" rx="12" fill="#1c1f24" stroke="#4d535c" stroke-width="3"/>
+  <rect x="628" y="252" width="114" height="66" rx="5" fill="#a9c47f"/>
+  <text x="685" y="296" fill="#1c1f24" font-size="30" text-anchor="middle" font-family="Helvetica, Arial" font-weight="700">61 %</text>
+  <text x="685" y="352" fill="#ffd34d" font-size="18" text-anchor="middle" font-family="Helvetica, Arial">SCHWACH</text>
+  <rect x="0" y="540" width="800" height="60" fill="#000" opacity=".55"/>
+  <text x="24" y="578" fill="#fff" font-size="22" font-family="Helvetica, Arial">Starterbatterie – Starttest 61 %</text>
+  <text x="776" y="578" fill="#bbb" font-size="16" text-anchor="end" font-family="Helvetica, Arial">Demo-Foto</text>
+</svg>

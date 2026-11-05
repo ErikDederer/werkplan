@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Stoßdämpfer hinten links – ölfeucht">
+  <defs><radialGradient id="g" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#4a4f57"/><stop offset="1" stop-color="#16181b"/></radialGradient></defs>
+  <rect width="800" height="600" fill="url(#g)"/>
+  <rect x="360" y="90" width="80" height="420" rx="16" fill="#3a3e45"/>
+  <rect x="380" y="60" width="40" height="70" rx="8" fill="#8a8f96"/>
+  <g stroke="#1f6f8b" stroke-width="16" fill="none" stroke-linecap="round"><path d="M330 150 q70 24 140 0"/><path d="M330 198 q70 24 140 0"/><path d="M330 246 q70 24 140 0"/><path d="M330 294 q70 24 140 0"/><path d="M330 342 q70 24 140 0"/><path d="M330 390 q70 24 140 0"/></g>
+  <path d="M440 300 q30 40 6 120 q-10 30 -6 70" stroke="#6b4b14" stroke-width="22" fill="none" opacity=".75"/>
+  <ellipse cx="452" cy="505" rx="34" ry="10" fill="#6b4b14" opacity=".8"/>
+  <rect x="0" y="540" width="800" height="60" fill="#000" opacity=".55"/>
+  <text x="24" y="578" fill="#fff" font-size="22" font-family="Helvetica, Arial">Stoßdämpfer hinten links – ölfeucht</text>
+  <text x="776" y="578" fill="#bbb" font-size="16" text-anchor="end" font-family="Helvetica, Arial">Demo-Foto</text>
+</svg>

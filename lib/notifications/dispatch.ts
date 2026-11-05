@@ -4,6 +4,7 @@ import type { Db } from "@/lib/db/client";
 import {
   communicationConsents,
   customers,
+  inspectionFindings,
   jobServices,
   jobs,
   notifications,
@@ -294,6 +295,16 @@ async function isOutdated(
       return job.status === "storniert" ? "job_cancelled" : null;
     case "ready_for_pickup":
       return job.status === "fertig" ? null : "outdated";
+    case "approval_request": {
+      if (job.status === "storniert") return "job_cancelled";
+      const [open] = await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(inspectionFindings)
+        .where(and(eq(inspectionFindings.jobId, job.id), eq(inspectionFindings.status, "sent")));
+      if (!open?.n) return "nothing_to_approve";
+      row.payload = { ...row.payload, findingCount: open.n };
+      return null;
+    }
     case "review_request": {
       if (!settings.googleReviewUrl) return "no_review_url";
       const [recent] = await db

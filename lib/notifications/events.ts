@@ -14,6 +14,7 @@ export const NOTIFICATION_EVENTS = [
   "campaign_hu",
   "campaign_tyres",
   "campaign_service",
+  "approval_request",
 ] as const;
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
@@ -59,6 +60,7 @@ export const EVENT_LABELS: Record<NotificationEvent, string> = {
   campaign_hu: "Kampagne HU/AU",
   campaign_tyres: "Kampagne Reifenwechsel",
   campaign_service: "Kampagne Inspektion",
+  approval_request: "Freigabe Zusatzarbeiten",
 };
 
 export const EVENT_DESCRIPTIONS: Record<NotificationEvent, string> = {
@@ -72,6 +74,7 @@ export const EVENT_DESCRIPTIONS: Record<NotificationEvent, string> = {
   campaign_hu: "Vor dem HU-Termin des Fahrzeugs.",
   campaign_tyres: "Im Frühjahr und Herbst an Kunden mit Reifenwechsel in der Vorsaison.",
   campaign_service: "Wenn die letzte Inspektion nach Zeit oder Kilometern fällig ist.",
+  approval_request: "Wenn der Meister Befunde aus der Fahrzeugannahme zur Freigabe schickt (Link mit Fotos, Preis und Freigabe pro Position).",
 };
 
 export const CHANNEL_LABELS: Record<Channel, string> = {
@@ -100,7 +103,8 @@ export type SkipReason =
   | "recently_asked"
   | "no_customer"
   | "job_cancelled"
-  | "rescheduled";
+  | "rescheduled"
+  | "nothing_to_approve";
 
 export const SKIP_REASON_LABELS: Record<SkipReason, string> = {
   no_contact: "Keine passende Kontaktangabe",
@@ -114,4 +118,5 @@ export const SKIP_REASON_LABELS: Record<SkipReason, string> = {
   no_customer: "Kein Kunde verknüpft",
   job_cancelled: "Termin storniert",
   rescheduled: "Termin verschoben",
+  nothing_to_approve: "Keine offenen Befunde mehr zur Freigabe",
 };

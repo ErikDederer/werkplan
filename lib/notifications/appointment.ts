@@ -110,7 +110,7 @@ export async function cancelAppointment(db: Db, token: string, now = new Date())
   const note = `[Kunde] Online abgesagt am ${utcToZoned(now, view.workshop.timezone).date}.`;
   await db
     .update(jobs)
-    .set({ status: "storniert", notes: sql`concat_ws(E'\n', ${jobs.notes}, ${note})` })
+    .set({ status: "storniert", notes: sql`concat_ws(E'\n', ${jobs.notes}, ${note}::text)` })
     .where(eq(jobs.id, view.jobId));
   return { ok: true };
 }

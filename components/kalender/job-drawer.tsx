@@ -25,6 +25,7 @@ import {
 import { StatusBadge } from "@/components/status/status-badge";
 import { JobConversation } from "@/components/ai/job-conversation";
 import { JobCommunication } from "@/components/nachrichten/job-communication";
+import { JobFindings } from "@/components/inspection/job-findings";
 import { cn } from "@/lib/utils";
 import { addDaysISO, formatFullDayLabel, todayISO } from "@/lib/domain/calendar";
 import { PART_STATUS_TONE } from "@/lib/domain/status-styles";
@@ -134,6 +135,8 @@ export function JobDrawer({
           <JobCommunication key={`${job.id}|${job.checkedInAt}|${job.status}`} job={job} />
 
           {job.createdByAi && <JobConversation key={job.id} jobId={job.id} />}
+
+          <JobFindings key={`findings-${job.id}`} jobId={job.id} />
 
           <section>
             <p className="mb-1.5 text-sm font-medium">Fahrzeug</p>

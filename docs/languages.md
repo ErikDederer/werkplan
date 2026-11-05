@@ -75,6 +75,17 @@ Prüfen:
 - WhatsApp: die freigegebene Meta-Vorlage muss je Sprache existieren
   (`language.code` = Kundensprache).
 
+## Befunde und Freigaben (Phase 4)
+
+- Kundentext je Befund: Claude schreibt ihn direkt in `customers.preferred_language`
+  (alle Sprachen der Liste) plus deutsche Kontrollfassung für den Meister.
+- Die Nachricht mit dem Freigabelink nutzt die DE/EN-Vorlage bzw. die
+  KI-Übersetzung der Vorlage (wie Phase 3).
+- Freigabeseite `/f/[token]`: Oberfläche DE/EN, Befundtexte in Kundensprache
+  mit `dir="auto"` (Arabisch/Persisch rechts-nach-links).
+- Sprachnotizen der Mechaniker: Transkript in Originalsprache, Zusammenfassung
+  immer Deutsch.
+
 ## Telefon (Phase 6) — noch offen
 
 Die Anbieterauswahl für Spracherkennung (STT) und Sprachausgabe (TTS) erfolgt

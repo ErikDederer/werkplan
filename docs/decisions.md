@@ -325,3 +325,36 @@ Dauer setzt der Server. Freie Positionen (Teile) fügt der Meister hinzu.
 Nummern `KV-<Jahr>-<laufend>` je Werkstatt. Das PDF erzeugt `pdf-lib` mit
 Standardschrift serverseitig; Zeichen außerhalb WinAnsi werden
 transliteriert (z. B. „ı“ → „i“). Hinweis auf Unverbindlichkeit nach § 649 BGB.
+
+## 34. Telefonagent: ein Ablauf, austauschbarer Sprachanbieter
+
+`lib/phone/agent.ts` führt das Gespräch (Begrüßung mit KI-Hinweis, Werkzeuge,
+Sprachwechsel, Weiterleitung, Zusammenfassung); Anbieter übersetzen nur ihr
+Format. Echt: Twilio Programmable Voice per TwiML (`<Gather input="speech">`
++ `<Say>`), Anfragen per `X-Twilio-Signature` geprüft, Werkstatt über die
+angerufene Nummer (`settings.phone.number`). Mock: der Simulator in WerkPlan
+schickt Text an `/api/phone/v1/mock/voice` und durchläuft exakt denselben
+Ablauf. Ein Anruf ist ein `ai_conversations`-Eintrag mit Kanal `phone` plus
+`phone_calls` – Transkript, Rückrufwünsche und KI-Kennzeichen am Auftrag
+funktionieren damit wie beim Chat. Die Begrüßung (vor dem ersten Satz des
+Anrufers) steht im Transkript, aber nicht im Modellverlauf.
+
+**Verworfen:** Vapi/Retell als Komplettplattform – schneller, aber Werkzeuge,
+Prompt und Audit lägen beim Anbieter statt in `lib/ai/`.
+
+## 35. Bestehende Termine nur für die eigene Rufnummer
+
+Der Chat sieht keine bestehenden Buchungen (Entscheidung 15). Am Telefon darf
+der Agent Termine finden und verschieben, aber nur, wenn Kennzeichen **und**
+Anrufernummer zum Auftrag passen (`find_booking`); verschoben werden nur so
+gefundene Aufträge (`phone_calls.verified_job_ids`) über dieselbe
+`moveAppointment`-Logik wie der Kundenlink. Absagen am Telefon gibt es nicht –
+der Agent nimmt eine Nachricht auf. Unterdrückte Nummer → keine Terminsuche.
+
+## 36. Direktnachrichten ohne Kundendatensatz
+
+`phone_chat_link` geht an die Nummer aus der Payload, nicht an einen Kunden:
+Der Anrufer hat die SMS im Gespräch ausdrücklich gewünscht. Der Dispatcher
+behandelt solche Ereignisse (`DIRECT_EVENTS`) gesondert, prüft aber trotzdem,
+ob die Nummer zu einem Kunden gehört, der SMS abbestellt hat. Weiterhin gilt:
+kein Versand am Outbox vorbei.

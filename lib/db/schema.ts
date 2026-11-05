@@ -686,3 +686,73 @@ export const jobVoiceNotes = pgTable("job_voice_notes", {
   status: text("status").$type<"pending" | "done" | "failed">().notNull().default("pending"),
   createdAt: createdAt(),
 });
+
+// ---------------------------------------------------------------------------
+// Document scans and cost estimates (phase 5)
+// ---------------------------------------------------------------------------
+
+/** Fields read from a Zulassungsbescheinigung Teil I. */
+export type RegistrationFields = {
+  licensePlate?: string | null;
+  vin?: string | null;
+  hsn?: string | null;
+  tsn?: string | null;
+  make?: string | null;
+  model?: string | null;
+  firstRegistration?: string | null;
+  nextHuDate?: string | null;
+};
+
+export const documentScans = pgTable("document_scans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<"zb1">().notNull().default("zb1"),
+  source: text("source").$type<"website" | "werkplan" | "mobile">().notNull(),
+  storagePath: text("storage_path"),
+  contentType: text("content_type"),
+  status: text("status").$type<"extracted" | "failed" | "offline" | "confirmed" | "discarded">().notNull().default("extracted"),
+  extracted: jsonb("extracted").$type<RegistrationFields>().notNull().default({}),
+  confirmed: jsonb("confirmed").$type<RegistrationFields>(),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  confirmedBy: uuid("confirmed_by"),
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id, { onDelete: "set null" }),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  deleteAfter: timestamp("delete_after", { withTimezone: true }).notNull(),
+  imageDeletedAt: timestamp("image_deleted_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export type EstimateItem = {
+  kind: "service" | "part" | "labor";
+  serviceId?: string | null;
+  description: string;
+  quantity: number;
+  unitPriceCents: number;
+  durationMinutes?: number | null;
+};
+
+export const costEstimates = pgTable("cost_estimates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workshopId: uuid("workshop_id")
+    .notNull()
+    .references(() => workshops.id, { onDelete: "cascade" }),
+  number: text("number").notNull(),
+  status: text("status").$type<"draft" | "final">().notNull().default("draft"),
+  jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id, { onDelete: "set null" }),
+  customerName: text("customer_name"),
+  vehicleLabel: text("vehicle_label"),
+  licensePlate: text("license_plate"),
+  problemDescription: text("problem_description"),
+  items: jsonb("items").$type<EstimateItem[]>().notNull().default([]),
+  notes: text("notes"),
+  vatRate: numeric("vat_rate", { precision: 4, scale: 2, mode: "number" }).notNull().default(19),
+  validUntil: date("valid_until", { mode: "string" }),
+  createdByAi: boolean("created_by_ai").notNull().default(false),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});

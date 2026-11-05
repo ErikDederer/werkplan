@@ -390,3 +390,28 @@ Erstattung selbst führt WerkPlan über den Adapter aus (pg_cron alle 10
 Minuten, nur wenn etwas fällig ist). „Nicht erschienen“ setzt
 `jobs.no_show_at` + Status `storniert` und zählt `customers.no_show_count`
 per Trigger hoch (Zurücknehmen zählt herunter); nur Owner/Meister dürfen das.
+
+## 40. Analyse zur Laufzeit aus den Aufträgen, eine reine Rechenfunktion
+
+`lib/analytics/compute.ts` rechnet aus Zeilen (Aufträge, Schichten,
+Arbeitsplätze, Öffnungszeiten, Befunde) alle Kennzahlen: Auslastung je
+Wochentag/Stunde gegen die Schichtzeit der Mechaniker, je Mechaniker und je
+Arbeitsplatz (gegen die Öffnungszeit), Umsatz je Kategorie (Untergrenze aus
+`job_services.price_min_cents` abgeschlossener Aufträge, wie Entscheidung 25),
+Nichterscheinen (bezogen auf fällige Termine), Buchungsquellen und
+Freigabequote (grüne Befunde zählen nicht). Kein Materialized View und keine
+Vorberechnung – bei Werkstattgrößen reicht eine Abfrage je Seitenaufruf.
+Abwesenheiten mindern die Kapazität nicht (Vereinfachung).
+Diagramme sind serverseitig gerendertes HTML ohne Chart-Bibliothek, einfarbig
+(Primärfarbe), mit Tabellenansicht und Hover-Titeln.
+
+## 41. KI-Wochenbericht nur aus Aggregaten
+
+Das Modell bekommt ausschließlich Prozentwerte, Summen und Anzahlen;
+Mechaniker heißen „Mechaniker 1…n“, keine Kunden-, Fahrzeug- oder
+Mitarbeiternamen. Es liefert über ein Werkzeug 3–5 Empfehlungen (Titel,
+Begründung, Kennzahl); weniger als drei gelten als fehlgeschlagen. Bericht und
+die übergebenen Aggregate werden gespeichert (`ai_digests`), damit jede
+Empfehlung nachvollziehbar bleibt. Versand montags per pg_cron als
+`weekly_digest` an `workshops.email` durch die Outbox (Direktnachricht,
+Entscheidung 36). Ohne Modellzugang werden nur die Kennzahlen gespeichert.
